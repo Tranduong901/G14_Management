@@ -25,8 +25,12 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Lý do nhập khẩn / ngoài kế hoạch (nếu không tạo từ Đề nghị nhập đã duyệt)</label>
+                        <label class="form-label fw-semibold">
+                            Lý do nhập khẩn / ngoài kế hoạch
+                            {% if form.emergency_reason.field.required %}<span class="text-danger">*</span>{% endif %}
+                        </label>
                         {{ form.emergency_reason }}
+                        {% if form.emergency_reason.errors %}<div class="text-danger small">{{ form.emergency_reason.errors }}</div>{% endif %}
                     </div>
 
                     <h6 class="fw-bold text-muted mb-3 border-bottom pb-2">CHI TIẾT HÀNG HÓA NHẬP KHO</h6>

@@ -52,7 +52,7 @@ def complete_sales_order(order, payment_method=PaymentMethod.CASH, user=None):
         raise ValidationError("Đơn hàng chưa có chi tiết sản phẩm nào.")
 
     total_amount = Decimal('0.00')
-    today = timezone.now().date()
+    today = timezone.localdate()
 
     # Process each order line
     for detail in details:

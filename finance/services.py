@@ -2,9 +2,10 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import ValidationError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from finance.models import CashLedger, Payable, PayablePayment, LedgerType, PaymentMethod, PayableStatus, ReferenceType
+from accounts.scoping import get_scoped_queryset
 from auditlog.services import log_activity
 import uuid
 
@@ -175,27 +176,77 @@ def reverse_ledger_entry(original_entry, reason, user=None):
     )
     return reversal
 
-def get_financial_summary():
+
+def get_scoped_payable_queryset(user=None):
+    payables = Payable.objects.all()
+    if user is None:
+        return payables
+
+    return get_scoped_queryset(
+        payables,
+        user,
+        branch_field='purchase_receipt__warehouse__branch',
+        user_field='created_by',
+    )
+
+
+def get_scoped_cash_ledger_queryset(user=None):
+    ledgers = CashLedger.objects.all()
+    if user is None:
+        return ledgers
+    if not user.is_authenticated:
+        return ledgers.none()
+    if user.is_superuser or getattr(user, 'data_scope', '') == 'ALL':
+        return ledgers
+
+    from sales.models import SalesOrder
+
+    orders = get_scoped_queryset(
+        SalesOrder.objects.all(),
+        user,
+        branch_field='branch',
+        user_field='staff',
+    )
+    payables = get_scoped_payable_queryset(user)
+    visible_originals = ledgers.filter(
+        Q(
+            reference_type=ReferenceType.SALES_ORDER,
+            reference_id__in=orders.values('code'),
+        )
+        | Q(
+            reference_type=ReferenceType.PAYABLE,
+            reference_id__in=payables.values('code'),
+        )
+    )
+    return ledgers.filter(
+        Q(pk__in=visible_originals.values('pk'))
+        | Q(reversal_of__in=visible_originals)
+    )
+
+
+def get_financial_summary(user=None):
     """Computes cashbook balances and payables status."""
     today = timezone.now().date()
+    ledgers = get_scoped_cash_ledger_queryset(user)
+    payables = get_scoped_payable_queryset(user)
     
     # Active ledger entries (exclude if reversed pairs or handle simple sum)
     # Sum of all Receipts vs Payments
-    receipts = CashLedger.objects.filter(transaction_type=LedgerType.RECEIPT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    payments = CashLedger.objects.filter(transaction_type=LedgerType.PAYMENT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    receipts = ledgers.filter(transaction_type=LedgerType.RECEIPT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    payments = ledgers.filter(transaction_type=LedgerType.PAYMENT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     total_balance = receipts - payments
 
-    cash_receipts = CashLedger.objects.filter(transaction_type=LedgerType.RECEIPT, payment_method=PaymentMethod.CASH).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    cash_payments = CashLedger.objects.filter(transaction_type=LedgerType.PAYMENT, payment_method=PaymentMethod.CASH).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    cash_receipts = ledgers.filter(transaction_type=LedgerType.RECEIPT, payment_method=PaymentMethod.CASH).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    cash_payments = ledgers.filter(transaction_type=LedgerType.PAYMENT, payment_method=PaymentMethod.CASH).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     cash_balance = cash_receipts - cash_payments
 
-    bank_receipts = CashLedger.objects.filter(transaction_type=LedgerType.RECEIPT, payment_method=PaymentMethod.BANK_TRANSFER).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    bank_payments = CashLedger.objects.filter(transaction_type=LedgerType.PAYMENT, payment_method=PaymentMethod.BANK_TRANSFER).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    bank_receipts = ledgers.filter(transaction_type=LedgerType.RECEIPT, payment_method=PaymentMethod.BANK_TRANSFER).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    bank_payments = ledgers.filter(transaction_type=LedgerType.PAYMENT, payment_method=PaymentMethod.BANK_TRANSFER).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     bank_balance = bank_receipts - bank_payments
 
     # Payables summary
-    total_payable = Payable.objects.exclude(status=PayableStatus.PAID).aggregate(total=Sum('remaining_amount'))['total'] or Decimal('0.00')
-    overdue_payables = Payable.objects.filter(remaining_amount__gt=0, due_date__lt=today)
+    total_payable = payables.exclude(status=PayableStatus.PAID).aggregate(total=Sum('remaining_amount'))['total'] or Decimal('0.00')
+    overdue_payables = payables.filter(remaining_amount__gt=0, due_date__lt=today)
     overdue_amount = overdue_payables.aggregate(total=Sum('remaining_amount'))['total'] or Decimal('0.00')
     overdue_count = overdue_payables.count()
 

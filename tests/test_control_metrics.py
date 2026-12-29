@@ -19,6 +19,19 @@ class ControlMetricsTestCase(TestCase):
         self.assertEqual(metrics['TC01']['revenue'], 0)
         self.assertEqual(metrics['TC17']['denied_operations'], 0)
 
+    def test_dashboard_renders_control_metrics_for_authenticated_user(self):
+        user = User.objects.create_user(
+            username='metric_dashboard_user',
+            password='password123',
+            role=Role.BH,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get('/reports/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('control_metrics', response.context)
+
     def test_forecast_accuracy_updates_only_closed_period(self):
         product = Product.objects.create(
             code='METRIC-P01',

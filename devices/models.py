@@ -65,19 +65,19 @@ class ProductItem(BaseModel):
 
     def activate_warranty(self, start_date=None):
         if not start_date:
-            start_date = timezone.now().date()
+            start_date = timezone.localdate()
         self.warranty_start_date = start_date
         self.warranty_end_date = start_date + timedelta(days=self.warranty_months * 30)
         self.save()
 
     def is_warranty_valid(self, check_date=None):
         if not check_date:
-            check_date = timezone.now().date()
+            check_date = timezone.localdate()
         if self.status != ItemStatus.SOLD:
             return False
-        if not self.warranty_end_date:
+        if not self.warranty_start_date or not self.warranty_end_date:
             return False
-        return self.warranty_end_date >= check_date
+        return self.warranty_start_date <= check_date <= self.warranty_end_date
 
 class WarrantyAction(models.TextChoices):
     REPAIR = 'REPAIR', 'Sửa chữa bảo hành'

@@ -11,52 +11,87 @@ from finance.models import CashLedger, Payable, LedgerType, PayableStatus
 from scm.models import PurchaseRequest, PurchaseRequestStatus
 from devices.models import ProductItem, WarrantyReturn, ItemStatus
 
-def get_dashboard_kpis():
+from accounts.scoping import get_scoped_queryset, get_scoped_stock
+from finance.services import get_scoped_cash_ledger_queryset, get_scoped_payable_queryset
+
+
+def _scoped_orders(user=None):
+    orders = SalesOrder.objects.all()
+    if user is None:
+        return orders
+    return get_scoped_queryset(
+        orders,
+        user,
+        branch_field='branch',
+        user_field='staff',
+    )
+
+
+def get_dashboard_kpis(user=None):
     """Aggregates high-level management metrics for executive dashboard."""
     today = timezone.now().date()
     start_of_month = today.replace(day=1)
+    orders = _scoped_orders(user)
 
     # 1. Total revenue (completed & paid orders only - BR04, BR08)
-    total_revenue = SalesOrder.objects.filter(
+    total_revenue = orders.filter(
         status=OrderStatus.COMPLETED,
         payment_status=PaymentStatus.PAID
     ).aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
 
     # Month revenue
-    month_revenue = SalesOrder.objects.filter(
+    month_revenue = orders.filter(
         status=OrderStatus.COMPLETED,
         payment_status=PaymentStatus.PAID,
         completed_at__date__gte=start_of_month
     ).aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
 
     # 2. Total completed orders count
-    completed_orders_count = SalesOrder.objects.filter(status=OrderStatus.COMPLETED).count()
+    completed_orders_count = orders.filter(status=OrderStatus.COMPLETED).count()
 
     # 3. Inventory valuation & alerts
     products = Product.objects.filter(status='ACTIVE')
     total_inventory_val = Decimal('0.00')
     low_stock_count = 0
     for p in products:
-        stock = p.get_current_stock()
+        stock = get_scoped_stock(p, user) if user is not None else p.get_current_stock()
         total_inventory_val += stock * p.cost_price
         if stock <= p.min_stock:
             low_stock_count += 1
 
     # 4. Cash balance
-    receipts = CashLedger.objects.filter(transaction_type=LedgerType.RECEIPT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    payments = CashLedger.objects.filter(transaction_type=LedgerType.PAYMENT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    ledgers = get_scoped_cash_ledger_queryset(user)
+    receipts = ledgers.filter(transaction_type=LedgerType.RECEIPT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    payments = ledgers.filter(transaction_type=LedgerType.PAYMENT).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     cash_balance = receipts - payments
 
     # 5. Overdue payables
-    overdue_payables = Payable.objects.filter(remaining_amount__gt=0, due_date__lt=today)
+    payables = get_scoped_payable_queryset(user)
+    overdue_payables = payables.filter(remaining_amount__gt=0, due_date__lt=today)
     overdue_debt = overdue_payables.aggregate(total=Sum('remaining_amount'))['total'] or Decimal('0.00')
     overdue_count = overdue_payables.count()
 
     # 6. Pending purchase requests awaiting approval
-    pending_requests_count = PurchaseRequest.objects.filter(status=PurchaseRequestStatus.PENDING).count()
+    pending_requests = PurchaseRequest.objects.filter(status=PurchaseRequestStatus.PENDING)
+    if user is not None:
+        pending_requests = get_scoped_queryset(
+            pending_requests,
+            user,
+            branch_field='requester__branch',
+            user_field='requester',
+        )
+    pending_requests_count = pending_requests.count()
 
     # 7. Active warranty tickets
-    active_warranty_count = WarrantyReturn.objects.filter(status__in=['PENDING', 'PROCESSING']).count()
+    warranties = WarrantyReturn.objects.filter(status__in=['PENDING', 'PROCESSING'])
+    if user is not None:
+        warranties = get_scoped_queryset(
+            warranties,
+            user,
+            branch_field='item__warehouse__branch',
+            user_field='created_by',
+        )
+    active_warranty_count = warranties.count()
 
     return {
         'total_revenue': total_revenue,
@@ -71,13 +106,14 @@ def get_dashboard_kpis():
         'active_warranty_count': active_warranty_count,
     }
 
-def get_chart_data():
+def get_chart_data(user=None):
     """Generates time-series and breakdown data for Chart.js."""
     today = timezone.now().date()
+    completed_orders = _scoped_orders(user).filter(status=OrderStatus.COMPLETED)
 
     # 1. Monthly revenue (last 6 months) for continuous managerial trend
     monthly_sales = (
-        SalesOrder.objects.filter(status=OrderStatus.COMPLETED)
+        completed_orders
         .annotate(m=TruncMonth('completed_at'))
         .values('m')
         .annotate(total=Sum('total_amount'), count=Count('id'))
@@ -104,8 +140,7 @@ def get_chart_data():
     # 2. Daily revenue past 7 days
     past_7_days = today - timedelta(days=6)
     daily_sales_7 = (
-        SalesOrder.objects.filter(
-            status=OrderStatus.COMPLETED,
+        completed_orders.filter(
             completed_at__date__gte=past_7_days
         )
         .annotate(day=TruncDate('completed_at'))
@@ -124,8 +159,7 @@ def get_chart_data():
     # 3. Daily revenue past 30 days
     past_30_days = today - timedelta(days=29)
     daily_sales_30 = (
-        SalesOrder.objects.filter(
-            status=OrderStatus.COMPLETED,
+        completed_orders.filter(
             completed_at__date__gte=past_30_days
         )
         .annotate(day=TruncDate('completed_at'))
@@ -143,7 +177,7 @@ def get_chart_data():
 
     # 4. Revenue share by Category (BR04, FR-09)
     category_data = (
-        SalesOrderDetail.objects.filter(order__status=OrderStatus.COMPLETED)
+        SalesOrderDetail.objects.filter(order__in=completed_orders)
         .values('product__category')
         .annotate(total=Sum('total_price'), qty=Sum('quantity'))
         .order_by('-total')
@@ -156,7 +190,7 @@ def get_chart_data():
 
     # 5. Top 5 selling products
     top_products = (
-        SalesOrderDetail.objects.filter(order__status=OrderStatus.COMPLETED)
+        SalesOrderDetail.objects.filter(order__in=completed_orders)
         .values('product__name')
         .annotate(qty=Sum('quantity'), total=Sum('total_price'))
         .order_by('-qty')[:5]
@@ -182,8 +216,8 @@ def get_chart_data():
         'top_prod_revenues': top_prod_revenues,
     }
 
-def get_revenue_report_data(from_date=None, to_date=None, staff_id=None, category=None):
-    orders = SalesOrder.objects.filter(status=OrderStatus.COMPLETED).select_related('customer', 'staff')
+def get_revenue_report_data(from_date=None, to_date=None, staff_id=None, category=None, user=None):
+    orders = _scoped_orders(user).filter(status=OrderStatus.COMPLETED).select_related('customer', 'staff')
     if from_date:
         orders = orders.filter(completed_at__date__gte=from_date)
     if to_date:
@@ -216,11 +250,12 @@ def get_revenue_report_data(from_date=None, to_date=None, staff_id=None, categor
         'total_orders': orders.count(),
     }
 
-def get_customer_report_data():
+def get_customer_report_data(user=None):
     customers = Customer.objects.all()
+    visible_orders = _scoped_orders(user).filter(status=OrderStatus.COMPLETED)
     cust_data = []
     for c in customers:
-        orders = SalesOrder.objects.filter(customer=c, status=OrderStatus.COMPLETED)
+        orders = visible_orders.filter(customer=c)
         count = orders.count()
         total_val = orders.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
         cust_data.append({

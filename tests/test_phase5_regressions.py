@@ -1,9 +1,10 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Branch, DataScope, Role, User
 from crm.models import Lead, Opportunity, OpportunityStage
@@ -34,10 +35,16 @@ from inventory.services import (
     create_stock_adjustment,
     transfer_stock,
 )
-from devices.models import ItemStatus, ProductItem
+from devices.models import (
+    ItemStatus,
+    ProductItem,
+    WarrantyAction,
+    WarrantyStatus,
+)
+from devices.services import create_warranty_claim, resolve_warranty_claim
 from purchasing.models import PurchaseDetail, PurchaseReceipt
 from purchasing.services import complete_purchase_receipt, generate_receipt_code
-from sales.models import SalesOrder, SalesOrderDetail
+from sales.models import OrderStatus, SalesOrder, SalesOrderDetail
 from sales.services import complete_sales_order, generate_order_code
 
 
@@ -93,6 +100,175 @@ class Phase5RegressionTestCase(TestCase):
             start_time=time(8, 0),
             end_time=time(17, 0),
         )
+
+    def _create_warranty_fixture(self, suffix, warranty_start=None, warranty_end=None):
+        today = timezone.localdate()
+        warehouse = Warehouse.objects.create(
+            code=f'KHO-WAR-{suffix}',
+            name=f'Kho bảo hành {suffix}',
+            branch=self.branch,
+        )
+        customer = Customer.objects.create(
+            code=f'KH-WAR-{suffix}',
+            name=f'Khách bảo hành {suffix}',
+        )
+        product = Product.objects.create(
+            code=f'SP-WAR-{suffix}',
+            name=f'Sản phẩm bảo hành {suffix}',
+            price=Decimal('100'),
+            cost_price=Decimal('50'),
+            has_serial=True,
+        )
+        order = SalesOrder.objects.create(
+            code=generate_order_code(),
+            customer=customer,
+            staff=self.employee_user,
+            branch=self.branch,
+            warehouse=warehouse,
+            status=OrderStatus.COMPLETED,
+            created_by=self.employee_user,
+        )
+        item = ProductItem.objects.create(
+            serial_number=f'WAR-OLD-{suffix}',
+            product=product,
+            status=ItemStatus.SOLD,
+            sales_order=order,
+            warehouse=warehouse,
+            warranty_start_date=warranty_start or today - timedelta(days=1),
+            warranty_end_date=warranty_end or today + timedelta(days=30),
+            created_by=self.employee_user,
+        )
+        return customer, warehouse, product, order, item
+
+    def test_warranty_claim_rejects_expired_or_not_started_coverage(self):
+        today = timezone.localdate()
+        expired_customer, _, _, _, expired_item = self._create_warranty_fixture(
+            'EXPIRED',
+            warranty_end=today - timedelta(days=1),
+        )
+        future_customer, _, _, _, future_item = self._create_warranty_fixture(
+            'FUTURE',
+            warranty_start=today + timedelta(days=1),
+            warranty_end=today + timedelta(days=30),
+        )
+
+        for item, customer in [
+            (expired_item, expired_customer),
+            (future_item, future_customer),
+        ]:
+            with self.subTest(serial=item.serial_number):
+                with self.assertRaises(ValidationError):
+                    create_warranty_claim(
+                        item,
+                        customer,
+                        'Không lên nguồn',
+                        user=self.employee_user,
+                    )
+                item.refresh_from_db()
+                self.assertEqual(item.status, ItemStatus.SOLD)
+
+    def test_warranty_claim_requires_original_order_customer(self):
+        _, _, _, _, item = self._create_warranty_fixture('CUSTOMER')
+        other_customer = Customer.objects.create(
+            code='KH-WAR-OTHER',
+            name='Khách khác',
+        )
+
+        with self.assertRaises(ValidationError):
+            create_warranty_claim(
+                item,
+                other_customer,
+                'Không lên nguồn',
+                user=self.employee_user,
+            )
+
+        item.refresh_from_db()
+        self.assertEqual(item.status, ItemStatus.SOLD)
+        self.assertFalse(item.warranty_claims.exists())
+
+    def test_warranty_replacement_requires_same_product_and_warehouse(self):
+        customer, warehouse, product, _, item = self._create_warranty_fixture('MISMATCH')
+        claim = create_warranty_claim(
+            item,
+            customer,
+            'Không lên nguồn',
+            action_type=WarrantyAction.REPLACE,
+            user=self.employee_user,
+        )
+        other_product = Product.objects.create(
+            code='SP-WAR-OTHER',
+            name='Sản phẩm khác',
+            price=Decimal('100'),
+            cost_price=Decimal('50'),
+            has_serial=True,
+        )
+        other_warehouse = Warehouse.objects.create(
+            code='KHO-WAR-OTHER',
+            name='Kho khác',
+            branch=self.branch,
+        )
+        wrong_product = ProductItem.objects.create(
+            serial_number='WAR-WRONG-PRODUCT',
+            product=other_product,
+            warehouse=warehouse,
+            created_by=self.employee_user,
+        )
+        wrong_warehouse = ProductItem.objects.create(
+            serial_number='WAR-WRONG-WAREHOUSE',
+            product=product,
+            warehouse=other_warehouse,
+            created_by=self.employee_user,
+        )
+
+        for replacement in [wrong_product, wrong_warehouse]:
+            with self.subTest(serial=replacement.serial_number):
+                with self.assertRaises(ValidationError):
+                    resolve_warranty_claim(
+                        claim,
+                        WarrantyStatus.COMPLETED,
+                        replacement_item=replacement,
+                        user=self.employee_user,
+                    )
+                replacement.refresh_from_db()
+                self.assertEqual(replacement.status, ItemStatus.IN_STOCK)
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, WarrantyStatus.PENDING)
+
+    def test_warranty_replacement_completes_in_original_product_and_warehouse(self):
+        customer, warehouse, product, order, item = self._create_warranty_fixture('VALID')
+        claim = create_warranty_claim(
+            item,
+            customer,
+            'Không lên nguồn',
+            action_type=WarrantyAction.REPLACE,
+            user=self.employee_user,
+        )
+        replacement = ProductItem.objects.create(
+            serial_number='WAR-NEW-VALID',
+            product=product,
+            warehouse=warehouse,
+            created_by=self.employee_user,
+        )
+
+        resolve_warranty_claim(
+            claim,
+            WarrantyStatus.COMPLETED,
+            replacement_item=replacement,
+            user=self.employee_user,
+        )
+
+        claim.refresh_from_db()
+        item.refresh_from_db()
+        replacement.refresh_from_db()
+        transaction = InventoryTransaction.objects.get(reference_code=claim.code)
+        self.assertEqual(claim.status, WarrantyStatus.COMPLETED)
+        self.assertEqual(item.status, ItemStatus.DEFECTIVE)
+        self.assertEqual(replacement.status, ItemStatus.SOLD)
+        self.assertEqual(replacement.sales_order_id, order.pk)
+        self.assertEqual(replacement.warranty_start_date, timezone.localdate())
+        self.assertEqual(transaction.warehouse_id, warehouse.pk)
+        self.assertEqual(transaction.transaction_type, TransactionType.WARRANTY_OUT)
 
     def test_payroll_lock_freezes_period_and_rejects_recalculation(self):
         period = generate_payroll_period(2026, 11, user=self.admin)

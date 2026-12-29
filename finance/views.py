@@ -7,9 +7,17 @@ from decimal import Decimal
 
 from accounts.models import Role
 from accounts.decorators import role_required
-from finance.models import CashLedger, Payable, PayablePayment, LedgerType, PaymentMethod, PayableStatus, ReferenceType
+from accounts.scoping import get_scoped_queryset
+from finance.models import LedgerType, PaymentMethod, PayableStatus, ReferenceType
 from finance.forms import PayablePaymentForm, OtherLedgerForm, ReversalForm
-from finance.services import pay_payable, create_other_ledger_entry, reverse_ledger_entry, get_financial_summary
+from finance.services import (
+    pay_payable,
+    create_other_ledger_entry,
+    reverse_ledger_entry,
+    get_financial_summary,
+    get_scoped_cash_ledger_queryset,
+    get_scoped_payable_queryset,
+)
 from catalog.models import Supplier
 
 # ==================== CASH LEDGER VIEWS ====================
@@ -17,7 +25,7 @@ from catalog.models import Supplier
 @login_required
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def cash_ledger_list_view(request):
-    ledgers = CashLedger.objects.select_related('recorded_by').all()
+    ledgers = get_scoped_cash_ledger_queryset(request.user).select_related('recorded_by')
     q = request.GET.get('q', '').strip()
     tx_type = request.GET.get('type', '')
     method = request.GET.get('method', '')
@@ -37,7 +45,7 @@ def cash_ledger_list_view(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    summary = get_financial_summary()
+    summary = get_financial_summary(user=request.user)
 
     return render(request, 'finance/cash_ledger_list.html', {
         'page_obj': page_obj,
@@ -75,7 +83,7 @@ def ledger_create_other_view(request):
 @login_required
 @role_required([Role.KT, Role.ADMIN])
 def ledger_reverse_view(request, pk):
-    original_entry = get_object_or_404(CashLedger, pk=pk)
+    original_entry = get_object_or_404(get_scoped_cash_ledger_queryset(request.user), pk=pk)
     if request.method == 'POST':
         form = ReversalForm(request.POST)
         if form.is_valid():
@@ -102,7 +110,7 @@ def ledger_reverse_view(request, pk):
 @login_required
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def payable_list_view(request):
-    payables = Payable.objects.select_related('supplier', 'purchase_receipt').all()
+    payables = get_scoped_payable_queryset(request.user).select_related('supplier', 'purchase_receipt')
     q = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
     supplier_id = request.GET.get('supplier', '')
@@ -128,7 +136,7 @@ def payable_list_view(request):
     page_obj = paginator.get_page(page_number)
 
     suppliers = Supplier.objects.all()
-    summary = get_financial_summary()
+    summary = get_financial_summary(user=request.user)
 
     return render(request, 'finance/payable_list.html', {
         'page_obj': page_obj,
@@ -145,7 +153,7 @@ def payable_list_view(request):
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def payable_detail_view(request, pk):
     payable = get_object_or_404(
-        Payable.objects.select_related('supplier', 'purchase_receipt'),
+        get_scoped_payable_queryset(request.user).select_related('supplier', 'purchase_receipt'),
         pk=pk
     )
     payments = payable.payments.select_related('ledger_entry').all()
@@ -160,7 +168,7 @@ def payable_detail_view(request, pk):
 @login_required
 @role_required([Role.KT, Role.ADMIN])
 def payable_pay_view(request, pk):
-    payable = get_object_or_404(Payable, pk=pk)
+    payable = get_object_or_404(get_scoped_payable_queryset(request.user), pk=pk)
     if request.method == 'POST':
         form = PayablePaymentForm(request.POST)
         if form.is_valid():
@@ -192,12 +200,18 @@ def financial_reconciliation_view(request):
     from purchasing.models import PurchaseReceipt, ReceiptStatus
 
     # Revenue vs Sổ quỹ thu
-    total_sales_revenue = SalesOrder.objects.filter(
+    orders = get_scoped_queryset(
+        SalesOrder.objects.all(),
+        request.user,
+        branch_field='branch',
+        user_field='staff',
+    )
+    total_sales_revenue = orders.filter(
         status=OrderStatus.COMPLETED,
         payment_status=PaymentStatus.PAID
     ).aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
 
-    total_ledger_sales_receipts = CashLedger.objects.filter(
+    total_ledger_sales_receipts = get_scoped_cash_ledger_queryset(request.user).filter(
         reference_type=ReferenceType.SALES_ORDER,
         is_reversed=False
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
@@ -205,11 +219,15 @@ def financial_reconciliation_view(request):
     sales_diff = total_sales_revenue - total_ledger_sales_receipts
 
     # Purchase vs Công nợ
-    total_purchase_val = PurchaseReceipt.objects.filter(
-        status=ReceiptStatus.COMPLETED
-    ).aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+    receipts = get_scoped_queryset(
+        PurchaseReceipt.objects.filter(status=ReceiptStatus.COMPLETED),
+        request.user,
+        branch_field='warehouse__branch',
+        user_field='created_by',
+    )
+    total_purchase_val = receipts.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
 
-    total_payables_orig = Payable.objects.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+    total_payables_orig = get_scoped_payable_queryset(request.user).aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
     purchase_diff = total_purchase_val - total_payables_orig
 
     return render(request, 'finance/reconciliation.html', {

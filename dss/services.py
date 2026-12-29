@@ -7,10 +7,26 @@ from django.db.models.functions import TruncMonth
 
 from catalog.models import Product
 from sales.models import SalesOrderDetail, OrderStatus
-from scm.models import PurchaseRequestDetail, PurchaseRequestStatus
+from scm.models import PurchaseRequest, PurchaseRequestDetail, PurchaseRequestStatus
 from dss.models import ForecastResult
+from accounts.scoping import get_scoped_queryset, get_scoped_stock
 
-def get_monthly_sales_history(product, num_months=6):
+
+def _scoped_sales_orders(user=None):
+    if user is None:
+        from sales.models import SalesOrder
+        return SalesOrder.objects.all()
+
+    from sales.models import SalesOrder
+    return get_scoped_queryset(
+        SalesOrder.objects.all(),
+        user,
+        branch_field='branch',
+        user_field='staff',
+    )
+
+
+def get_monthly_sales_history(product, num_months=6, user=None):
     """
     Returns monthly sales history for a product from completed sales orders.
     Returns: list of (YYYY-MM, quantity) sorted chronologically.
@@ -18,7 +34,8 @@ def get_monthly_sales_history(product, num_months=6):
     sales = (
         SalesOrderDetail.objects.filter(
             product=product,
-            order__status=OrderStatus.COMPLETED
+            order__status=OrderStatus.COMPLETED,
+            order__in=_scoped_sales_orders(user),
         )
         .annotate(month=TruncMonth('order__order_date'))
         .values('month')
@@ -33,12 +50,12 @@ def get_monthly_sales_history(product, num_months=6):
 
     return history
 
-def forecast_demand_sma(product, n_periods=3):
+def forecast_demand_sma(product, n_periods=3, user=None):
     """
     3-month simple moving average demand forecast (BR21).
     Returns float forecasted quantity if >= n_periods exist, else None.
     """
-    history = get_monthly_sales_history(product)
+    history = get_monthly_sales_history(product, user=user)
     if len(history) < n_periods:
         # Not enough historical periods (BR21)
         return None
@@ -49,7 +66,7 @@ def forecast_demand_sma(product, n_periods=3):
     return round(forecast_value, 1)
 
 
-def update_forecast_accuracy(forecast_result):
+def update_forecast_accuracy(forecast_result, user=None):
     """Update actual sales and TC28 error rate for a forecast month."""
     year, month = (int(value) for value in forecast_result.forecast_period[:7].split('-'))
     actual = (
@@ -58,6 +75,7 @@ def update_forecast_accuracy(forecast_result):
             order__status=OrderStatus.COMPLETED,
             order__order_date__year=year,
             order__order_date__month=month,
+            order__in=_scoped_sales_orders(user),
         ).aggregate(total=Sum('quantity'))['total']
         or 0
     )
@@ -75,31 +93,48 @@ def update_forecast_accuracy(forecast_result):
     return forecast_result
 
 
-def get_closed_forecast_results():
+def get_closed_forecast_results(user=None):
     """Return forecast results whose forecast month has ended."""
     current_period = timezone.localdate().strftime('%Y-%m')
-    return ForecastResult.objects.filter(forecast_period__lt=current_period)
+    results = ForecastResult.objects.filter(forecast_period__lt=current_period)
+    if user is None or user.is_superuser or getattr(user, 'data_scope', '') == 'ALL':
+        return results
+    return results.none()
 
-def get_approved_on_order_qty(product):
+def get_approved_on_order_qty(product, user=None):
     """Calculates quantity already approved in purchase requests but not yet received."""
+    requests = PurchaseRequest.objects.filter(
+        status=PurchaseRequestStatus.APPROVED,
+    )
+    if user is not None:
+        requests = get_scoped_queryset(
+            requests,
+            user,
+            branch_field='requester__branch',
+            user_field='requester',
+        )
+
     qty = (
         PurchaseRequestDetail.objects.filter(
             product=product,
-            request__status=PurchaseRequestStatus.APPROVED
-        ).aggregate(total=Sum('requested_quantity'))['total'] or 0
+            request__in=requests,
+        ).aggregate(total=Sum('requested_quantity'))['total']
+        or 0
     )
     return qty
 
-def calculate_procurement_suggestion(product):
+def calculate_procurement_suggestion(product, user=None):
     """
     Calculates procurement suggestion using the mandated formula:
     Số lượng gợi ý = Dự báo nhu cầu kỳ tới + Tồn tối thiểu - Tồn khả dụng - Số lượng đã duyệt nhưng chưa nhập.
     If result <= 0 -> 0 (BR20).
     """
-    forecast = forecast_demand_sma(product)
-    available_stock = product.get_current_stock()
+    forecast = forecast_demand_sma(product, user=user)
+    available_stock = (
+        product.get_current_stock() if user is None else get_scoped_stock(product, user)
+    )
     min_stock = product.min_stock
-    on_order = get_approved_on_order_qty(product)
+    on_order = get_approved_on_order_qty(product, user=user)
 
     effective_forecast = forecast if forecast is not None else 0.0
 
@@ -118,13 +153,16 @@ def calculate_procurement_suggestion(product):
         'estimated_cost': Decimal(str(suggested_qty)) * product.cost_price,
     }
 
-def calculate_gross_margins():
+def calculate_gross_margins(user=None):
     """
     Calculates gross profit margin by product and category (Mục 2.5.9, TC29).
     Biên lợi nhuận gộp = (Doanh thu - Giá vốn) / Doanh thu * 100%.
     """
     items = (
-        SalesOrderDetail.objects.filter(order__status=OrderStatus.COMPLETED)
+        SalesOrderDetail.objects.filter(
+            order__status=OrderStatus.COMPLETED,
+            order__in=_scoped_sales_orders(user),
+        )
         .values('product__id', 'product__code', 'product__name', 'product__category')
         .annotate(
             total_qty=Sum('quantity'),
@@ -179,7 +217,7 @@ def calculate_gross_margins():
 
     return results, cat_list
 
-def optimize_procurement_ortools(budget_limit, candidate_products=None):
+def optimize_procurement_ortools(budget_limit, candidate_products=None, user=None):
     """
     Uses Google OR-Tools (Linear Programming / MIP) to optimize procurement under a budget constraint.
     Problem:
@@ -197,7 +235,7 @@ def optimize_procurement_ortools(budget_limit, candidate_products=None):
     # Prepare product data
     prod_data = []
     for p in candidate_products:
-        sugg = calculate_procurement_suggestion(p)
+        sugg = calculate_procurement_suggestion(p, user=user)
         suggested_qty = sugg['suggested_quantity']
         # If no suggestion, allow up to min_stock
         max_limit = max(suggested_qty, p.min_stock, 2)

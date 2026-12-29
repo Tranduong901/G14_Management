@@ -155,6 +155,8 @@ Model người dùng tùy biến là `accounts.User`, kế thừa `AbstractUser`
 
 `Product.get_current_stock(branch=None, warehouse=None)` đếm `devices.ProductItem` ở trạng thái `IN_STOCK` cho hàng có serial; với hàng không serial, tính tổng các `inventory.InventoryTransaction` theo loại `IN/ADJUST_INC` trừ `OUT/ADJUST_DEC/WARRANTY_OUT`. Có thể lọc theo chi nhánh hoặc kho. Khi không truyền bộ lọc, dữ liệu cũ chưa gắn kho vẫn được tính trong tổng tồn toàn hệ thống.
 
+`accounts.User.data_scope` mặc định là `ALL`. Tài khoản `BRANCH` và `PERSONAL` nhận danh sách đơn bán, tồn kho, báo cáo giao dịch, DSS và dữ liệu tài chính theo phạm vi tương ứng; tài khoản scoped không thấy bút toán tài chính không gắn được với đơn bán hoặc công nợ trong phạm vi. Danh mục khách hàng và metadata sản phẩm vẫn dùng chung toàn hệ thống; giá trị tồn sản phẩm được tính theo phạm vi người dùng.
+
 `inventory.Warehouse` thuộc một `accounts.Branch`. Phiếu nhập, đơn bán, giao dịch kho và ProductItem mới đều lưu kho liên quan. `inventory.services.transfer_stock()` tạo cặp giao dịch xuất/nhập và chuyển ProductItem giữa hai kho, nên không làm thay đổi tổng tồn toàn hệ thống.
 
 ### 3.3. Bán hàng và mua hàng
@@ -170,6 +172,8 @@ Trạng thái nghiệp vụ chính:
 
 - Đơn bán: `DRAFT`, `COMPLETED`, `CANCELLED`.
 - Phiếu nhập: `DRAFT`, `COMPLETED`, `CANCELLED`.
+
+Phiếu nhập không liên kết đề nghị đã duyệt phải có `emergency_reason` khác rỗng; form và service đều kiểm tra điều kiện này. Phiếu được tạo từ đề nghị đã duyệt được phép để trống trường này.
 
 ### 3.4. Các model được yêu cầu kiểm tra
 
@@ -212,6 +216,8 @@ Middleware và `auditlog.services.log_activity` được dùng để ghi vết c
 - `warranty_months`, `warranty_start_date`, `warranty_end_date`.
 
 Khi hoàn tất đơn bán, ProductItem chuyển từ `IN_STOCK` sang `SOLD` và kích hoạt ngày bắt đầu/kết thúc bảo hành.
+
+Khi tiếp nhận bảo hành, service khóa ProductItem, xác nhận máy đã bán, đang trong khoảng ngày bảo hành (bao gồm ngày bắt đầu và ngày kết thúc), và khách yêu cầu trùng khách trên đơn bán gốc. Khi đổi máy, service khóa phiếu cùng hai thiết bị; máy thay thế phải còn trong kho, cùng sản phẩm và cùng kho với máy bán ban đầu. Giao dịch `WARRANTY_OUT` ghi nhận đúng kho; máy cũ giữ trạng thái `DEFECTIVE`, máy mới gắn đơn bán gốc và được kích hoạt lại bảo hành.
 
 #### `outbox_event` và `idempotency_key`
 
@@ -376,7 +382,7 @@ Django vẫn có các bảng mặc định `auth_group`, `auth_permission` và q
 
 ### 8.1. Bộ test đã có
 
-`tests/test_all_requirements.py` chứa lớp `G14SystemComprehensiveTestCase`. Ngoài ra repository hiện có các nhóm test approval/branch, control metrics, HR/payroll, CRM và regression; tổng cộng 39 method `test_` được phát hiện trong source.
+`tests/test_all_requirements.py` chứa lớp `G14SystemComprehensiveTestCase`. Ngoài ra repository hiện có các nhóm test approval/branch, control metrics, HR/payroll, CRM và regression; tổng cộng 50 method `test_` được phát hiện trong source.
 
 ```text
 Ran 14 tests in 43.645s
@@ -384,7 +390,7 @@ OK
 ```
 
 Đoạn log trên là kết quả lịch sử được lưu trong tài liệu cũ, không phải kết quả
-thực thi mới của toàn bộ 41 test. Xem [TEST_REPORT.md](TEST_REPORT.md) để biết
+thực thi mới của toàn bộ 50 test. Xem [TEST_REPORT.md](TEST_REPORT.md) để biết
 trạng thái xác minh hiện tại.
 
 Các nhóm chức năng đã được kiểm thử:

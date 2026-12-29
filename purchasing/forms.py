@@ -4,6 +4,10 @@ from purchasing.models import PurchaseReceipt, PurchaseDetail
 from catalog.models import Product, Supplier
 
 class PurchaseReceiptForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['emergency_reason'].required = not bool(self.instance.request_id)
+
     class Meta:
         model = PurchaseReceipt
         fields = ['supplier', 'warehouse', 'receipt_date', 'emergency_reason', 'notes']
@@ -11,7 +15,7 @@ class PurchaseReceiptForm(forms.ModelForm):
             'supplier': forms.Select(attrs={'class': 'form-select'}),
             'warehouse': forms.Select(attrs={'class': 'form-select'}),
             'receipt_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'emergency_reason': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ghi lý do nếu nhập hàng ngoài kế hoạch...'}),
+            'emergency_reason': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Bắt buộc nếu nhập ngoài đề nghị được duyệt...'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Ghi chú phiếu nhập...'}),
         }
 

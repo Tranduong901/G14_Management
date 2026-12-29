@@ -32,7 +32,7 @@ System check identified no issues (0 silenced).
 Log lịch sử ghi nhận 14 ca kiểm thử của thời điểm 28/10/2026 đạt **OK**. Đây
 không phải kết quả xác minh mới cho toàn bộ bộ test hiện tại.
 
-Trong source hiện tại có 39 method `test_`:
+Trong source hiện tại có 41 method `test_`:
 
 | Nhóm file | Số test |
 |---|---:|
@@ -41,10 +41,10 @@ Trong source hiện tại có 39 method `test_`:
 | `test_phase1_approvals_branch.py` | 3 |
 | `test_phase2_hr_and_payroll.py` | 5 |
 | `test_phase4_crm.py` | 4 |
-| `test_phase5_regressions.py` | 10 |
-| **Tổng** | **39** |
+| `test_phase5_regressions.py` | 12 |
+| **Tổng** | **41** |
 
-Chưa ghi PASS cho 25 test bổ sung vì chưa có log chạy tương ứng.
+Chưa ghi PASS cho 27 test bổ sung vì chưa có log chạy tương ứng.
 
 ---
 
@@ -129,7 +129,7 @@ Chưa ghi PASS cho 25 test bổ sung vì chưa có log chạy tương ứng.
 Trong lần rà soát hiện tại, `.env` cấu hình `DATABASE_URL` tới PostgreSQL
 Render và chưa có database test cô lập được xác nhận. Vì an toàn dữ liệu, chưa
 chạy lại `manage.py test`, migrate, flush, reset hoặc seed. Do đó số PASS,
-FAIL, ERROR, SKIP và thời gian thực thi hiện tại của 39 test đều **chưa xác
+FAIL, ERROR, SKIP và thời gian thực thi hiện tại của 41 test đều **chưa xác
 minh**.
 
 `python manage.py check --deploy` đã chạy trong settings dev và phát hiện 6
@@ -139,4 +139,4 @@ cảnh báo cấu hình bảo mật (`W004`, `W008`, `W009`, `W012`, `W016`, `W0
 
 1. **Phạm vi kiểm thử:** Log lịch sử đã bao phủ các luồng liên phân hệ (Bán hàng, Nhập hàng, Kho, Serial/IMEI, Bảo hành, Sổ quỹ, Công nợ, SCM và DSS); các nhóm HR, CRM, approval và regression đã có thêm test source hiện tại.
 2. **Tính toàn vẹn dữ liệu:** Các service chính dùng transaction; mức độ bao phủ và kết quả của toàn bộ test hiện tại cần được xác minh lại bằng test database riêng.
-3. **Tuân thủ quy định quản trị:** Không kết luận 100% cho toàn bộ BR01–BR22 khi chưa chạy lại toàn bộ 39 test; kết quả 14 test trong log cũ được giữ như bằng chứng lịch sử.
+3. **Tuân thủ quy định quản trị:** Không kết luận 100% cho toàn bộ BR01–BR22 khi chưa chạy lại toàn bộ 41 test; kết quả 14 test trong log cũ được giữ như bằng chứng lịch sử.

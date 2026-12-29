@@ -327,9 +327,9 @@ Các transaction này bảo đảm rollback khi service ném `ValidationError`. 
 
 ### 6.2. Khóa hàng và kiểm tra version
 
-- `select_for_update()` có trong các service hoàn tất bán hàng, nhập hàng và thanh toán công nợ để khóa các bản ghi liên quan trong transaction.
+- `select_for_update()` có trong các service hoàn tất bán hàng, nhập hàng, thanh toán công nợ, tạo/duyệt điều chỉnh kho và điều chuyển kho. Các luồng điều chỉnh và chuyển kho khóa Product trước khi đọc tồn; khi duyệt, phiếu kiểm kê bị từ chối nếu tồn đã khác thời điểm lập phiếu.
 - Không có `version` field và không có kiểm tra version.
-- Do đó, các luồng đọc tồn rồi cập nhật ProductItem/InventoryTransaction chưa thể hiện cơ chế khóa pessimistic hoặc optimistic locking rõ ràng.
+- Đây là khóa pessimistic theo hàng Product cho các luồng trên, không phải optimistic locking; vẫn cần kiểm thử concurrency trên PostgreSQL để xác minh hành vi khi có giao dịch đồng thời.
 - Tính “idempotent” hiện tại chủ yếu là kiểm tra trạng thái (`COMPLETED`/`CANCELLED`) và dùng `get_or_create` cho Payable/CashLedger; chưa có khóa idempotency theo request/event.
 
 ## 7. Phân quyền
@@ -377,7 +377,7 @@ OK
 ```
 
 Đoạn log trên là kết quả lịch sử được lưu trong tài liệu cũ, không phải kết quả
-thực thi mới của toàn bộ 39 test. Xem [TEST_REPORT.md](TEST_REPORT.md) để biết
+thực thi mới của toàn bộ 41 test. Xem [TEST_REPORT.md](TEST_REPORT.md) để biết
 trạng thái xác minh hiện tại.
 
 Các nhóm chức năng đã được kiểm thử:

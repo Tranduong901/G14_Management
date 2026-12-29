@@ -23,8 +23,17 @@ from hr.services import (
     calculate_monthly_attendance_summary,
     resign_employee,
 )
-from inventory.models import Warehouse, InventoryTransaction, TransactionType
-from inventory.services import transfer_stock
+from inventory.models import (
+    AdjustmentStatus,
+    Warehouse,
+    InventoryTransaction,
+    TransactionType,
+)
+from inventory.services import (
+    approve_stock_adjustment,
+    create_stock_adjustment,
+    transfer_stock,
+)
 from devices.models import ItemStatus, ProductItem
 from purchasing.models import PurchaseDetail, PurchaseReceipt
 from purchasing.services import complete_purchase_receipt, generate_receipt_code
@@ -283,6 +292,72 @@ class Phase5RegressionTestCase(TestCase):
         self.assertEqual(serial_product.get_current_stock(warehouse=source), 0)
         self.assertEqual(serial_product.get_current_stock(warehouse=target), 1)
         self.assertEqual(serial_product.get_current_stock(), 1)
+
+    def test_pending_adjustment_rejects_approval_after_stock_changes(self):
+        warehouse = Warehouse.objects.create(
+            code='KHO-ADJ-STALE',
+            name='Kho kiểm kê bị thay đổi',
+            branch=self.branch,
+        )
+        product = Product.objects.create(
+            code='SP-ADJ-STALE',
+            name='Sản phẩm kiểm kê bị thay đổi',
+            price=Decimal('100'),
+            cost_price=Decimal('50'),
+            has_serial=False,
+        )
+        adjustment = create_stock_adjustment(
+            product=product,
+            actual_quantity=200000,
+            reason='Kiểm kê chênh lệch lớn',
+            user=self.employee_user,
+            warehouse=warehouse,
+        )
+        self.assertEqual(adjustment.status, AdjustmentStatus.PENDING_APPROVAL)
+
+        InventoryTransaction.objects.create(
+            warehouse=warehouse,
+            transaction_type=TransactionType.IN,
+            product=product,
+            quantity=1,
+            reference_code='ADJ-STALE-IN',
+            created_by=self.admin,
+        )
+
+        with self.assertRaises(ValidationError):
+            approve_stock_adjustment(adjustment, user=self.manager)
+
+        adjustment.refresh_from_db()
+        self.assertEqual(adjustment.status, AdjustmentStatus.PENDING_APPROVAL)
+        self.assertEqual(product.get_current_stock(warehouse=warehouse), 1)
+        self.assertFalse(
+            InventoryTransaction.objects.filter(reference_code=adjustment.code).exists()
+        )
+
+    def test_stock_adjustment_applies_actual_quantity(self):
+        warehouse = Warehouse.objects.create(
+            code='KHO-ADJ-OK',
+            name='Kho kiểm kê hợp lệ',
+            branch=self.branch,
+        )
+        product = Product.objects.create(
+            code='SP-ADJ-OK',
+            name='Sản phẩm kiểm kê hợp lệ',
+            price=Decimal('100'),
+            cost_price=Decimal('50'),
+            has_serial=False,
+        )
+
+        adjustment = create_stock_adjustment(
+            product=product,
+            actual_quantity=3,
+            reason='Điều chỉnh sau kiểm kê',
+            user=self.admin,
+            warehouse=warehouse,
+        )
+
+        self.assertEqual(adjustment.status, AdjustmentStatus.APPROVED)
+        self.assertEqual(product.get_current_stock(warehouse=warehouse), 3)
 
     def test_branch_user_inventory_summary_defaults_to_own_branch(self):
         other_branch = Branch.objects.create(code='CN-SUM-OTHER', name='Chi nhánh khác')

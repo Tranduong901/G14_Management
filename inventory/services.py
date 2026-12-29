@@ -5,6 +5,7 @@ from django.conf import settings
 from decimal import Decimal
 import uuid
 
+from catalog.models import Product
 from inventory.models import InventoryTransaction, StockAdjustment, TransactionType, AdjustmentStatus
 from devices.models import ProductItem, ItemStatus
 from auditlog.services import log_activity
@@ -26,6 +27,7 @@ def create_stock_adjustment(product, actual_quantity, reason, user, warehouse=No
     if warehouse and user and not user.can_access_branch(warehouse.branch):
         raise ValidationError("Bạn không có quyền kiểm kê kho thuộc chi nhánh này.")
 
+    product = Product.objects.select_for_update().get(pk=product.pk)
     system_quantity = product.get_current_stock(warehouse=warehouse)
     difference_qty = actual_quantity - system_quantity
     
@@ -99,8 +101,18 @@ def apply_adjustment_transaction(adjustment, user):
 @transaction.atomic
 def approve_stock_adjustment(adjustment, user, approval_notes=''):
     """Manager approves a pending stock adjustment."""
+    product = Product.objects.select_for_update().get(pk=adjustment.product_id)
+    adjustment = StockAdjustment.objects.select_for_update().get(pk=adjustment.pk)
+
     if adjustment.status != AdjustmentStatus.PENDING_APPROVAL:
         raise ValidationError(f"Phiếu điều chỉnh {adjustment.code} không ở trạng thái Chờ duyệt.")
+
+    current_quantity = product.get_current_stock(warehouse=adjustment.warehouse)
+    if current_quantity != adjustment.system_quantity:
+        raise ValidationError(
+            f"Tồn kho đã thay đổi kể từ khi lập phiếu {adjustment.code}. "
+            "Vui lòng kiểm kê và lập phiếu điều chỉnh mới."
+        )
 
     adjustment.status = AdjustmentStatus.APPROVED
     adjustment.approved_by = user
@@ -131,6 +143,7 @@ def transfer_stock(product, quantity, source_warehouse, target_warehouse, user,
         if source_warehouse.branch_id not in allowed or target_warehouse.branch_id not in allowed:
             raise ValidationError("Bạn không có quyền chuyển hàng giữa các chi nhánh ngoài phạm vi được cấp.")
 
+    product = Product.objects.select_for_update().get(pk=product.pk)
     available = product.get_current_stock(warehouse=source_warehouse)
     if available < quantity:
         raise ValidationError(f"Kho nguồn không đủ tồn khả dụng: {available}.")
@@ -175,6 +188,8 @@ def transfer_stock(product, quantity, source_warehouse, target_warehouse, user,
 @transaction.atomic
 def reject_stock_adjustment(adjustment, user, rejection_reason=''):
     """Manager rejects a pending stock adjustment."""
+    adjustment = StockAdjustment.objects.select_for_update().get(pk=adjustment.pk)
+
     if adjustment.status != AdjustmentStatus.PENDING_APPROVAL:
         raise ValidationError(f"Phiếu điều chỉnh {adjustment.code} không ở trạng thái Chờ duyệt.")
 

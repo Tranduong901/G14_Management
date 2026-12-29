@@ -39,7 +39,7 @@
                     <td class="text-muted small">{{ lv.start_date|date:"d/m/Y" }} &rarr; {{ lv.end_date|date:"d/m/Y" }}</td>
                     <td class="fw-bold text-primary">{{ lv.days_count }} ngày</td>
                     <td class="small text-muted">{{ lv.reason|truncatechars:40 }}</td>
-                    <td>{{ lv.approver.get_full_name|default:lv.approver.username|default:"Chưa duyệt" }}</td>
+                    <td>{% if lv.approver %}{{ lv.approver.get_full_name|default:lv.approver.username }}{% else %}Chưa duyệt{% endif %}</td>
                     <td>
                         {% if lv.status == 'APPROVED' %}
                         <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i> Đã phê duyệt</span>

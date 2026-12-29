@@ -365,6 +365,13 @@ Django vẫn có các bảng mặc định `auth_group`, `auth_permission` và q
 - Không tìm thấy code gán `Permission` theo role.
 - Phân quyền đang dùng role string và decorator, không dùng Django Group/Permission làm nguồn kiểm tra chính.
 
+### 7.4. Cơ chế Truy cập nhanh (Quick Login) trên Staging & Chuẩn hóa mã
+
+- `accounts/views.py` cung cấp `quick_login_view` (`POST /accounts/quick-login/`) và `is_quick_login_allowed()`.
+- Quick Login mặc định tắt (`DEMO_QUICK_LOGIN_ENABLED=False`) và luôn bị vô hiệu hóa ở `config/settings/prod.py` (`IS_PRODUCTION=True`, `DEMO_QUICK_LOGIN_ENABLED=False`), trả `403 Forbidden` cho mọi yêu cầu POST.
+- Chỉ kích hoạt khi chạy môi trường staging/dev và bật rõ ràng `DEMO_QUICK_LOGIN_ENABLED=True`; kiểm tra tài khoản tồn tại, `is_active=True`, đúng `role` và `data_scope`, đồng thời ghi `AuditLog` (`mode=quick_login`). Không truyền hoặc hiển thị mật khẩu ở frontend.
+- `accounts/management/commands/seed_demo_data.py` khởi tạo dữ liệu liên phân hệ với mã nghiệp vụ chuẩn (`SP0001..`, `KH0001..`, `NCC0001..`, `DH2026..`, `PN2026..`, `NV0001..`, `CN-HN`/`CN-HCM`, `KHO-HN-01..`, `TN2026..`, `CH2026..`, `BH2026..`, `KK2026..`).
+
 ## 8. Chức năng đã kiểm thử và phần còn dở
 
 ### 8.1. Bộ test đã có

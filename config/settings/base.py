@@ -158,3 +158,14 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Business Constants
 FORECAST_MOVING_AVG_MONTHS = int(os.getenv('FORECAST_MOVING_AVG_MONTHS', 3))
 AUDIT_ADJUSTMENT_LIMIT = int(os.getenv('AUDIT_ADJUSTMENT_LIMIT', 5000000))  # 5,000,000 VND
+
+# Environment & Quick Login safety settings (OFF by default unless explicitly enabled on staging)
+APP_ENV = os.getenv('APP_ENV', '').strip().lower()
+IS_PRODUCTION = (
+    os.getenv('IS_PRODUCTION', 'False').strip().lower() == 'true'
+    or APP_ENV in {'production', 'prod'}
+)
+DEMO_QUICK_LOGIN_ENABLED = (
+    not IS_PRODUCTION
+    and os.getenv('DEMO_QUICK_LOGIN_ENABLED', 'False').strip().lower() == 'true'
+)

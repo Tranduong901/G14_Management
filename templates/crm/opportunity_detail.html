@@ -61,8 +61,8 @@
     <div class="col-md-3">
         <div class="card border-0 shadow-sm p-3 bg-success text-white">
             <div class="small text-white-50">Khách hàng liên kết</div>
-            <div class="h5 fw-bold mb-0">{{ opp.customer.name|default:opp.lead.name|default:"Chưa liên kết" }}</div>
-            <div class="small mt-1 text-white-50">SĐT: {{ opp.customer.phone|default:opp.lead.phone|default:"-" }}</div>
+            <div class="h5 fw-bold mb-0">{% if opp.customer %}{{ opp.customer.name }}{% elif opp.lead %}{{ opp.lead.name }}{% else %}Chưa liên kết{% endif %}</div>
+            <div class="small mt-1 text-white-50">SĐT: {% if opp.customer %}{{ opp.customer.phone }}{% elif opp.lead %}{{ opp.lead.phone }}{% else %}-{% endif %}</div>
         </div>
     </div>
     <div class="col-md-3">

@@ -3,6 +3,9 @@ import os
 from .base import *
 
 DEBUG = False
+IS_PRODUCTION = True
+# Quick login MUST always remain disabled in production
+DEMO_QUICK_LOGIN_ENABLED = False
 
 # Production security settings
 SECURE_BROWSER_XSS_FILTER = True

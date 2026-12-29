@@ -1,57 +1,201 @@
 {% extends 'base.html' %}
 
-{% block title %}Đăng nhập - G14 Management System{% endblock %}
+{% block title %}Đăng nhập - G14 SYSTEM{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: linear-gradient(135deg, #f1f5f9 0%, #e0f2fe 50%, #f8fafc 100%);
+    }
+    .login-shell {
+        min-height: calc(100vh - 48px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px 0;
+    }
+    .login-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 20px 45px -20px rgba(15, 23, 42, 0.18);
+        overflow: hidden;
+        background: #ffffff;
+    }
+    .login-brand-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #0d6efd 0%, #0284c7 100%);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 20px -6px rgba(13, 110, 253, 0.5);
+    }
+    .quick-panel {
+        background: #f8fafc;
+        border-left: 1px solid #e2e8f0;
+    }
+    @media (max-width: 991.98px) {
+        .quick-panel {
+            border-left: none;
+            border-top: 1px solid #e2e8f0;
+        }
+    }
+    .role-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+        padding: 14px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .role-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px -12px rgba(15, 23, 42, 0.22);
+        border-color: #cbd5e1;
+    }
+    .role-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .role-scope {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #475569;
+        background: #f1f5f9;
+        border-radius: 999px;
+        padding: 3px 9px;
+        display: inline-block;
+    }
+    .role-desc {
+        font-size: 0.78rem;
+        color: #64748b;
+        line-height: 1.4;
+        margin-bottom: 10px;
+        flex-grow: 1;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center align-items-center" style="min-height: 80vh;">
-    <div class="col-md-5 col-lg-4">
-        <div class="card shadow-lg border-0 rounded-4">
-            <div class="card-body p-4 p-md-5">
-                <div class="text-center mb-4">
-                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex p-3 mb-3">
-                        <i class="bi bi-cpu fs-1"></i>
+<div class="login-shell">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="{% if is_production %}col-12 col-sm-9 col-md-7 col-lg-5 col-xl-4{% else %}col-12 col-xl-11{% endif %}">
+                <div class="login-card">
+                    <div class="row g-0">
+                        <!-- Standard Login Column -->
+                        <div class="{% if is_production %}col-12{% else %}col-lg-5 col-xl-4{% endif %} p-4 p-md-5 d-flex flex-column justify-content-center bg-white">
+                            <div class="text-center mb-4">
+                                <div class="login-brand-icon mb-3">
+                                    <i class="bi bi-cpu-fill fs-3"></i>
+                                </div>
+                                <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em; color: #0f172a;">G14 SYSTEM</h3>
+                                <p class="text-muted small mb-0">Hệ thống quản trị doanh nghiệp phân phối thiết bị công nghệ</p>
+                            </div>
+
+                            <form method="post" action="{% url 'accounts:login' %}" novalidate>
+                                {% csrf_token %}
+                                {% if form.non_field_errors %}
+                                <div class="alert alert-danger py-2 small">
+                                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                                </div>
+                                {% endif %}
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small text-secondary">Tên đăng nhập</label>
+                                    {{ form.username }}
+                                    {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors }}</div>{% endif %}
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-semibold small text-secondary">Mật khẩu</label>
+                                    {{ form.password }}
+                                    {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors }}</div>{% endif %}
+                                </div>
+
+                                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
+                                    <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập hệ thống
+                                </button>
+                            </form>
+
+                            <div class="mt-4 pt-3 border-top text-center text-muted" style="font-size: 0.78rem;">
+                                <i class="bi bi-shield-check text-success me-1"></i>
+                                Kết nối an toàn &bull; Sử dụng tài khoản doanh nghiệp được cấp để truy cập.
+                            </div>
+                        </div>
+
+                        {% if not is_production %}
+                        <!-- Quick Access Column (hidden completely on production) -->
+                        <div class="col-lg-7 col-xl-8 p-4 p-md-5 quick-panel">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                                <div>
+                                    <h5 class="fw-bold mb-1" style="color: #0f172a;">
+                                        <i class="bi bi-lightning-charge-fill text-primary me-1"></i>Truy cập hệ thống
+                                    </h5>
+                                    <p class="text-muted small mb-0">Chọn vai trò để trải nghiệm các nghiệp vụ tương ứng trên môi trường staging.</p>
+                                </div>
+                                {% if quick_login_enabled %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
+                                    <i class="bi bi-check-circle-fill me-1"></i>Môi trường Staging
+                                </span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2">
+                                    <i class="bi bi-lock-fill me-1"></i>Đã tắt truy cập nhanh
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            {% if quick_login_enabled and quick_login_cards %}
+                            <div class="row g-3">
+                                {% for card in quick_login_cards %}
+                                <div class="col-12 col-md-6">
+                                    <div class="role-card">
+                                        <div class="d-flex align-items-center gap-2 mb-2">
+                                            <div class="role-icon" style="background: {{ card.bg }}; color: {{ card.accent }};">
+                                                <i class="bi {{ card.icon }}"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="fw-bold text-dark small lh-sm">{{ card.title }}</div>
+                                                <span class="role-scope mt-1">{{ card.scope_label }}</span>
+                                            </div>
+                                        </div>
+                                        <p class="role-desc">{{ card.description }}</p>
+                                        <form method="post" action="{% url 'accounts:quick_login' %}" class="mt-auto">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="profile" value="{{ card.key }}">
+                                            <button type="submit" class="btn btn-sm w-100 fw-semibold" style="background: {{ card.bg }}; color: {{ card.accent }}; border: 1px solid {{ card.accent }}33;">
+                                                <i class="bi bi-arrow-right-circle me-1"></i>Đăng nhập nhanh
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="alert alert-light border d-flex align-items-start gap-2 mt-3 mb-0">
+                                <i class="bi bi-info-circle-fill text-secondary mt-1"></i>
+                                <div class="small text-muted">
+                                    <strong>Chế độ đăng nhập nhanh hiện đang tắt.</strong><br>
+                                    Vui lòng sử dụng biểu mẫu đăng nhập bằng tên đăng nhập và mật khẩu ở bên trái. (Chỉ kích hoạt lại trên môi trường staging đã xác minh qua cấu hình máy chủ.)
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
                     </div>
-                    <h3 class="fw-bold">G14 SYSTEM</h3>
-                    <p class="text-muted small">Hệ thống thông tin quản trị doanh nghiệp phân phối công nghệ</p>
-                </div>
-
-                <form method="post" novalidate>
-                    {% csrf_token %}
-                    {% if form.non_field_errors %}
-                    <div class="alert alert-danger py-2 small">
-                        {% for error in form.non_field_errors %}{{ error }}{% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Tên đăng nhập</label>
-                        {{ form.username }}
-                        {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors }}</div>{% endif %}
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold">Mật khẩu</label>
-                        {{ form.password }}
-                        {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors }}</div>{% endif %}
-                    </div>
-
-                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập hệ thống
-                    </button>
-                </form>
-
-                <div class="mt-4 pt-3 border-top text-center text-muted small">
-                    <p class="mb-1 fw-semibold">Tài khoản demo:</p>
-                    <span class="badge bg-danger">admin</span>
-                    <span class="badge bg-purple" style="background:#8b5cf6;">quanly</span>
-                    <span class="badge bg-success">banhang</span>
-                    <span class="badge bg-warning text-dark">kho</span>
-                    <span class="badge bg-info text-dark">ketoan</span>
-                    <div class="mt-1 text-muted">(Mật khẩu chung: <code>admin123</code>)</div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
-

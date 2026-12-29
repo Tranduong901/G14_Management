@@ -18,18 +18,33 @@ Hệ thống thông tin quản trị doanh nghiệp toàn diện phục vụ chu
 
 ---
 
-## 2. DANH SÁCH TÀI KHOẢN DEMO HỆ THỐNG
+## 2. TÀI KHOẢN & MENU TRUY CẬP NHANH (STAGING)
 
-Hệ thống đã chuẩn bị sẵn 6 tài khoản tương ứng với 6 vai trò phân quyền nghiệp vụ độc lập:
+Hệ thống hỗ trợ các tài khoản đại diện cho đầy đủ vai trò nghiệp vụ và phạm vi dữ liệu:
 
-| Tên đăng nhập | Mật khẩu mặc định | Vai trò (Role) | Chức danh mẫu | Quyền hạn chính trong hệ thống |
-| :--- | :--- | :---: | :--- | :--- |
-| `admin` | `admin123` | **ADMIN** | Quản trị hệ thống | Quản trị tài khoản, phân quyền, cấu hình chi nhánh, xem toàn bộ nhật ký hệ thống (Audit Log). *Bị chặn xem lương nếu không có cờ `can_view_payroll`*. |
-| `quanly` | `admin123` | **QL** | Giám đốc điều hành | Xem Dashboard điều hành toàn hệ thống, xem báo cáo doanh thu, phê duyệt đề nghị nhập hàng (SCM), phê duyệt kiểm kê kho, phê duyệt bảng lương, phân tích DSS. |
-| `banhang` | `admin123` | **BH** | Chuyên viên bán hàng | Tra cứu sản phẩm, quản lý Lead/Cơ hội CRM, lập đơn bán hàng, chỉ định Serial/IMEI, tiếp nhận bảo hành, xem phiếu lương cá nhân. |
-| `kho` | `admin123` | **KHO** | Trưởng kho thiết bị | Nhập hàng, khai báo Serial/IMEI, kiểm kê điều chỉnh kho, điều chuyển kho nội bộ, lập đề nghị nhập hàng (SCM). |
-| `ketoan` | `admin123` | **KT** | Kế toán trưởng | Xem doanh thu bán hàng, quản lý sổ quỹ thu - chi, theo dõi công nợ NCC, chi trả nợ, duyệt bảng lương và thực hiện chi lương ra sổ quỹ. |
-| `nhansu` | `admin123` | **HR** | Quản trị nhân sự | Quản lý hồ sơ nhân viên (D1), hợp đồng lao động, chấm công thủ công (D2), phê duyệt đơn nghỉ phép, lập và tính toán bảng lương (D3). |
+| Tên đăng nhập | Vai trò (`Role`) | Chi nhánh / Phạm vi | Chức danh mẫu | Quyền hạn chính trong hệ thống |
+| :--- | :---: | :--- | :--- | :--- |
+| `quantri_ht` | **ADMIN** | Toàn hệ thống (`ALL`) | Trưởng phòng Công nghệ | Quản trị tài khoản, cấu hình quy trình phê duyệt, xem Audit Log. *Bị chặn xem bảng lương khi `can_view_payroll=False`*. |
+| `giamdoc` | **QL** | Hà Nội · Toàn hệ thống (`ALL`) | Tổng Giám đốc | Xem Dashboard điều hành, báo cáo quản trị, phê duyệt đề nghị nhập/nghỉ phép/bảng lương, phân tích DSS & OR-Tools. |
+| `ql_hcm` | **QL** | TP.HCM · Theo chi nhánh (`BRANCH`) | Giám đốc Chi nhánh TP.HCM | Điều hành bán hàng, tồn kho, nhân sự và CRM trong phạm vi chi nhánh TP.HCM. |
+| `bh_hn` / `bh_hcm` | **BH** | HN / HCM · Cá nhân (`PERSONAL`) | Chuyên viên Kinh doanh | Tra cứu sản phẩm, quản lý Lead/Cơ hội CRM, lập đơn bán hàng, chỉ định Serial/IMEI, tiếp nhận bảo hành, xem phiếu lương cá nhân. |
+| `kho_hn` / `kho_hcm` | **KHO** | HN / HCM · Chi nhánh (`BRANCH`) | Thủ kho / Nhân viên kho | Nhập hàng, khai báo Serial/IMEI, kiểm kê điều chỉnh kho, lập đề nghị nhập hàng (SCM). |
+| `ketoan_th` | **KT** | Hà Nội · Toàn hệ thống (`ALL`) | Kế toán tổng hợp | Sổ quỹ thu - chi, công nợ NCC, chi trả nợ, đối soát tài chính, duyệt bước 1 và chi trả bảng lương. |
+| `nhansu` | **HR** | Hà Nội · Toàn hệ thống (`ALL`) | Trưởng nhóm Nhân sự | Hồ sơ nhân viên (D1), hợp đồng lao động, chấm công thủ công (D2), đơn nghỉ phép, tính bảng lương (D3). |
+
+### Cơ chế Truy cập nhanh (Quick Login) trên Staging
+- Trang `/accounts/login/` hiển thị khu vực **Truy cập hệ thống** gồm 7 thẻ vai trò (Quản trị hệ thống, Quản lý doanh nghiệp, Quản lý chi nhánh, Nhân viên bán hàng, Nhân viên kho, Kế toán, Nhân sự) gửi biểu mẫu `POST` có CSRF tới `/accounts/quick-login/`.
+- **Kiểm soát bảo mật:**
+  - Mặc định **tắt** (`DEMO_QUICK_LOGIN_ENABLED=False`).
+  - Chỉ hoạt động khi `IS_PRODUCTION=False`, `DEMO_QUICK_LOGIN_ENABLED=True`, và môi trường là `staging`/`dev`/`local` (hoặc tên DB chứa `staging`).
+  - Trong `config/settings/prod.py`, `IS_PRODUCTION=True` và `DEMO_QUICK_LOGIN_ENABLED=False` luôn được ép cứng: UI ẩn hoàn toàn menu và endpoint `/accounts/quick-login/` trả `403 Forbidden`.
+  - Không lưu hay hiển thị mật khẩu trên HTML/JS/URL; mọi lượt đăng nhập nhanh đều ghi nhận vào `AuditLog` (`mode=quick_login`).
+
+### Quy ước mã nghiệp vụ chuẩn
+- **Chi nhánh / Kho:** `CN-HN`, `CN-HCM` · `KHO-HN-01`, `KHO-HN-02`, `KHO-HCM-01`
+- **Danh mục:** Sản phẩm `SP0001..SP0013`, Khách hàng `KH0001..KH0010`, Nhà cung cấp `NCC0001..NCC0005`
+- **Giao dịch:** Đề nghị nhập `DN2026001..`, Phiếu nhập `PN202607001..`, Đơn bán `DH202607001..`, Phiếu kiểm kê `KK2026001..`, Bảo hành `BH2026001..`
+- **CRM & Nhân sự:** Lead `TN2026001..`, Cơ hội `CH2026001..`, Nhân viên `NV0001..NV0010`, Ca làm việc `CA-HC`, `CA-SANG`, `CA-CHIEU`
 
 ---
 
@@ -111,16 +126,15 @@ python manage.py migrate
 
 ### Bước 5: Nạp dữ liệu mẫu hoàn chỉnh (Seed Data)
 ```powershell
-python manage.py seed_data
+python manage.py seed_demo_data
 ```
-Lệnh này sẽ tự động khởi tạo:
-- 5 tài khoản demo theo 5 vai trò.
-- 5 hồ sơ nhân viên tương ứng.
-- 4 nhà cung cấp hàng đầu (Apple, Samsung, Asus, Anker).
-- 4 khách hàng mẫu (khách lẻ và doanh nghiệp).
-- 6 sản phẩm công nghệ chủ lực có quản lý IMEI và phụ kiện.
-- Lịch sử bán hàng đa kỳ để tính toán dự báo nhu cầu trung bình động 3 tháng.
-- Phiếu nhập hàng, Serial/IMEI trong kho, khoản công nợ và sổ quỹ tiền mặt.
+*(Lệnh `seed_demo_data` chạy theo cơ chế idempotent, chỉ cho phép thực thi trên database có tên chứa `staging` trừ khi truyền `--allow-non-staging`. Đặt mật khẩu khởi tạo qua biến môi trường `DEMO_SEED_PASSWORD` trước khi chạy.)*
+
+Lệnh sẽ tự động khởi tạo đồng bộ và liên kết:
+- 2 chi nhánh (`CN-HN`, `CN-HCM`) và 3 kho (`KHO-HN-01`, `KHO-HN-02`, `KHO-HCM-01`).
+- 9 tài khoản phân quyền theo vai trò, chi nhánh và `DataScope`.
+- 5 nhà cung cấp, 10 khách hàng (B2B và cá nhân), 13 sản phẩm công nghệ (có và không quản lý Serial/IMEI).
+- Đề nghị nhập hàng (SCM), phiếu nhập kho, chuyển kho nội bộ, kiểm kê điều chỉnh, đơn bán hàng đa kỳ (07–12/2026), bảo hành/đổi 1-1, công nợ NCC, sổ quỹ thu chi & bút toán đảo, CRM (Lead/Opportunity/Activity) và Nhân sự/Chấm công/Nghỉ phép/Bảng lương 5 trạng thái.
 
 Sau khi kết thúc một kỳ dự báo, cập nhật số bán thực tế và TC28:
 ```powershell
@@ -133,9 +147,9 @@ coi đề nghị ở trạng thái chờ duyệt quá 48 giờ là quá hạn.
 
 ### Bước 6: Chạy kiểm thử tự động
 ```powershell
-python manage.py test tests
+python manage.py test tests approvals crm
 ```
-*Source hiện có 41 ca kiểm thử; chưa xác minh lại toàn bộ. Xem [TEST_REPORT.md](docs/TEST_REPORT.md).*
+*Source hiện có 45 ca kiểm thử (bao gồm 4 ca bảo mật Quick Login); kết quả kiểm tra gần nhất đạt 44/45 PASS (1 ca trong `test_control_metrics.py` do mốc `'2026-11'` hardcode). Xem chi tiết tại [TEST_REPORT.md](docs/TEST_REPORT.md).*
 
 ### Kiểm thử PostgreSQL staging trên Render
 - Chỉ chạy `migrate` với `DATABASE_URL` của database staging đã xác minh; không chạy

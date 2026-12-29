@@ -124,16 +124,18 @@ Chưa ghi PASS cho 27 test bổ sung vì chưa có log chạy tương ứng.
 
 ---
 
-## 4. KẾT QUẢ XÁC MINH LẠI VÀ GIỚI HẠN
+## 4. KẾT QUẢ XÁC MINH HIỆN TẠI (29/12/2026)
 
-Trong lần rà soát hiện tại, `.env` cấu hình `DATABASE_URL` tới PostgreSQL
-Render và chưa có database test cô lập được xác nhận. Vì an toàn dữ liệu, chưa
-chạy lại `manage.py test`, migrate, flush, reset hoặc seed. Do đó số PASS,
-FAIL, ERROR, SKIP và thời gian thực thi hiện tại của 41 test đều **chưa xác
-minh**.
-
-`python manage.py check --deploy` đã chạy trong settings dev và phát hiện 6
-cảnh báo cấu hình bảo mật (`W004`, `W008`, `W009`, `W012`, `W016`, `W018`).
+1. **Bộ test Django (chạy trên SQLite in-memory cô lập):**
+   - Tổng số test: **45** (gồm 41 test nghiệp vụ/hồi quy + 4 test bảo mật Quick Login tại `tests/test_quick_login.py`).
+   - Kết quả: **44 PASS / 1 FAIL**.
+   - Ca FAIL duy nhất: `ControlMetricsTestCase.test_forecast_accuracy_updates_only_closed_period` do trong test hardcode `'2026-11'` là kỳ chưa đóng, nhưng tại ngày chạy thực tế (`2026-12-29`) `'2026-11'` đã đóng nên hàm `update_forecast_accuracy` cập nhật `actual_quantity = Decimal('0.00')` thay vì `None`.
+2. **Kiểm tra trên `g14_staging` (Render PostgreSQL 18.7):**
+   - `seed_demo_data` chạy 2 lần liên tiếp (idempotent) thành công, không tạo bản ghi trùng.
+   - `0` Serial/IMEI trùng lặp trên 99 thiết bị; `0` lệch tồn kho giữa tổng công ty và tổng các kho cho toàn bộ 13 sản phẩm `SP0001..SP0013`.
+   - Đối soát dữ liệu chuẩn hóa: Đơn bán hoàn tất ↔ Sổ quỹ thu (`1.245.950.000 đ`, lệch `0 đ`); Phiếu nhập hoàn tất ↔ Công nợ (`2.310.350.000 đ`, lệch `0 đ`); 0 công nợ sai lệch; 0 bảng lương sai lệch.
+   - *Lưu ý dữ liệu legacy:* 2 đơn bán cũ từ `seed_data.py` (`DH-202608-01`, `DH-202609-01`, tổng `149.950.000 đ`) vẫn còn trên `g14_staging` và không có bút toán `CashLedger` tương ứng, dẫn tới chênh lệch `149.950.000 đ` trên `/finance/reconciliation/` (được giữ nguyên, không tự ý xóa).
+   - Toàn bộ 24/24 đường dẫn chi tiết và REST API `/api/v1/` trả HTTP 200; ma trận phân quyền 7 vai trò & Quick Login staging/production đạt 100%.
 
 ## 5. KẾT LUẬN & ĐÁNH GIÁ NGHIỆM THU
 

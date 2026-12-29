@@ -66,8 +66,8 @@
                         <span class="badge bg-light text-dark border">Lập thủ công</span>
                         {% endif %}
                     </td>
-                    <td><strong>{{ req.requester.username|default:"--" }}</strong></td>
-                    <td>{{ req.approver.username|default:"--" }}</td>
+                    <td><strong>{{ req.requester.display_name|default:"Chưa xác định" }}</strong></td>
+                    <td>{{ req.approver.display_name|default:"Chưa duyệt" }}</td>
                     <td>
                         {% if req.status == 'APPROVED' %}
                         <span class="badge bg-success-subtle text-success border border-success-subtle">Đã phê duyệt</span>

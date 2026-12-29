@@ -55,7 +55,7 @@
                 {% for u in page_obj %}
                 <tr>
                     <td><strong>{{ u.username }}</strong></td>
-                    <td>{{ u.get_full_name|default:"--" }}</td>
+                    <td>{{ u.display_name }}</td>
                     <td>{{ u.email|default:"--" }}</td>
                     <td>
                         <span class="badge role-badge-{{ u.role }} py-1 px-2">{{ u.get_role_display }}</span>

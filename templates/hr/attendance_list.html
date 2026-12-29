@@ -95,7 +95,7 @@
                         <span class="badge bg-secondary">{{ r.get_status_display }}</span>
                         {% endif %}
                     </td>
-                    <td class="small text-muted">{{ r.recorded_by.username|default:"Hệ thống" }}</td>
+                    <td class="small text-muted">{{ r.recorded_by.display_name|default:"Hệ thống" }}</td>
                     <td class="text-end">
                         <a href="{% url 'hr:attendance_edit' r.pk %}" class="btn btn-sm btn-outline-primary" title="Chỉnh sửa chấm công & Xem Audit Log">
                             <i class="bi bi-pencil-square"></i> Sửa

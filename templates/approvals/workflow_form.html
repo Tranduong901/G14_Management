@@ -66,7 +66,7 @@
                             <td class="fw-medium">{{ step.name }}</td>
                             <td>
                                 {% if step.specific_approver %}
-                                    <span class="badge bg-info-subtle text-dark"><i class="bi bi-person"></i> {{ step.specific_approver.get_full_name|default:step.specific_approver.username }}</span>
+                                    <span class="badge bg-info-subtle text-dark"><i class="bi bi-person"></i> {{ step.specific_approver.display_name|default:"Chưa xác định" }}</span>
                                 {% else %}
                                     <span class="badge bg-primary-subtle text-primary">Vai trò: {{ step.get_approver_role_display }}</span>
                                 {% endif %}

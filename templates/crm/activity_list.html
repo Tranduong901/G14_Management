@@ -72,7 +72,7 @@
                         {% endif %}
                     </td>
                     <td class="text-muted small">{{ act.due_date|date:"d/m/Y H:i" }}</td>
-                    <td>{{ act.assigned_to.get_full_name|default:act.assigned_to.username }}</td>
+                    <td>{{ act.assigned_to.display_name|default:"Chưa phân công" }}</td>
                     <td>
                         {% if act.status == 'COMPLETED' %}
                         <span class="badge bg-success-subtle text-success">Đã hoàn thành</span>

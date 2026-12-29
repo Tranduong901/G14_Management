@@ -172,7 +172,7 @@ def login_view(request):
                 changes={'status': 'Đăng nhập thành công', 'mode': 'password'},
                 request=request
             )
-            messages.success(request, f"Chào mừng {user.get_full_name() or user.username} ({user.get_role_display()}) đăng nhập thành công!")
+            messages.success(request, f"Chào mừng {user.display_name} ({user.get_role_display()}) đăng nhập thành công!")
             next_url = request.GET.get('next') or request.POST.get('next')
             if next_url:
                 return redirect(next_url)
@@ -248,7 +248,7 @@ def quick_login_view(request):
     )
     if wants_json:
         return JsonResponse({'redirect_url': redirect(profile['redirect_url']).url})
-    messages.success(request, f"Đã đăng nhập với vai trò {profile['title']} ({user.get_full_name() or user.username}).")
+    messages.success(request, f"Đã đăng nhập với vai trò {profile['title']} ({user.display_name}).")
     return redirect(profile['redirect_url'])
 
 def logout_view(request):

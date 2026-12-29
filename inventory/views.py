@@ -80,7 +80,9 @@ def inventory_summary_view(request):
 @login_required
 @role_required([Role.QL, Role.KHO, Role.KT, Role.ADMIN])
 def transaction_list_view(request):
-    txs = InventoryTransaction.objects.select_related('product', 'created_by').all()
+    txs = InventoryTransaction.objects.select_related(
+        'product', 'created_by', 'created_by__employee_profile',
+    ).all()
     txs = get_scoped_queryset(
         txs,
         request.user,

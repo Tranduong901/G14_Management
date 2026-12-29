@@ -86,6 +86,17 @@ class User(AbstractUser):
         return f"{self.username} ({self.get_role_display()})"
 
     @property
+    def display_name(self):
+        """User-facing name: linked Employee name, then User name, then a neutral fallback."""
+        employee_profile = getattr(self, 'employee_profile', None)
+        if employee_profile and employee_profile.full_name.strip():
+            return employee_profile.full_name.strip()
+        full_name = self.get_full_name().strip()
+        if full_name:
+            return full_name
+        return 'Chưa xác định'
+
+    @property
     def is_admin(self):
         return self.role == Role.ADMIN or self.is_superuser
 

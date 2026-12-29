@@ -83,7 +83,7 @@
                     {% if claim.resolved_date %}
                     <tr><th class="text-muted">Ngày hoàn tất:</th><td>{{ claim.resolved_date|date:"d/m/Y" }}</td></tr>
                     {% endif %}
-                    <tr><th class="text-muted">Người tiếp nhận:</th><td>{{ claim.created_by.username|default:"--" }}</td></tr>
+                    <tr><th class="text-muted">Người tiếp nhận:</th><td>{{ claim.created_by.display_name|default:"Chưa xác định" }}</td></tr>
                 </table>
             </div>
         </div>

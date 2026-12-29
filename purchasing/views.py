@@ -16,7 +16,7 @@ from inventory.models import Warehouse
 @login_required
 @role_required([Role.QL, Role.KHO, Role.KT, Role.ADMIN])
 def receipt_list_view(request):
-    receipts = PurchaseReceipt.objects.select_related('supplier', 'created_by', 'request').all()
+    receipts = PurchaseReceipt.objects.select_related('supplier', 'created_by', 'created_by__employee_profile', 'request').all()
     q = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
     supplier_id = request.GET.get('supplier', '')
@@ -51,7 +51,7 @@ def receipt_list_view(request):
 @role_required([Role.QL, Role.KHO, Role.KT, Role.ADMIN])
 def receipt_detail_view(request, pk):
     receipt = get_object_or_404(
-        PurchaseReceipt.objects.select_related('supplier', 'created_by', 'request'),
+        PurchaseReceipt.objects.select_related('supplier', 'created_by', 'created_by__employee_profile', 'request'),
         pk=pk
     )
     details = receipt.details.select_related('product').all()

@@ -54,7 +54,7 @@
             <h6 class="fw-bold text-muted small">THÔNG TIN THANH TOÁN:</h6>
             <div>Phương thức: <strong>{{ order.get_payment_method_display }}</strong></div>
             <div>Trạng thái: <span class="badge bg-success">Đã thanh toán</span></div>
-            <div>Nhân viên phụ trách: {{ order.staff.get_full_name|default:order.staff.username }}</div>
+            <div>Nhân viên phụ trách: {{ order.staff.display_name|default:"Chưa phân công" }}</div>
         </div>
     </div>
 

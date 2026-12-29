@@ -116,7 +116,7 @@
                         {% endif %}
                     </td>
                     <td class="small">{{ l.reason }}</td>
-                    <td><small class="text-muted">{{ l.recorded_by.username|default:"Hệ thống" }}</small></td>
+                    <td><small class="text-muted">{{ l.recorded_by.display_name|default:"Hệ thống" }}</small></td>
                     <td class="text-end">
                         {% if not l.is_reversed and is_kt and l.reference_type != 'REVERSAL' %}
                         <a href="{% url 'finance:ledger_reverse' l.pk %}" class="btn btn-sm btn-outline-warning text-dark" title="Lập bút toán đảo điều chỉnh">

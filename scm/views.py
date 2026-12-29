@@ -22,7 +22,10 @@ from catalog.models import Product, Supplier
 @login_required
 @role_required([Role.QL, Role.KHO, Role.ADMIN])
 def request_list_view(request):
-    requests = PurchaseRequest.objects.select_related('requester', 'approver').all()
+    requests = PurchaseRequest.objects.select_related(
+        'requester', 'requester__employee_profile',
+        'approver', 'approver__employee_profile',
+    ).all()
     q = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
 
@@ -50,7 +53,10 @@ def request_list_view(request):
 @role_required([Role.QL, Role.KHO, Role.ADMIN])
 def request_detail_view(request, pk):
     req_obj = get_object_or_404(
-        PurchaseRequest.objects.select_related('requester', 'approver'),
+        PurchaseRequest.objects.select_related(
+            'requester', 'requester__employee_profile',
+            'approver', 'approver__employee_profile',
+        ),
         pk=pk
     )
     details = req_obj.details.select_related('product', 'suggested_supplier').all()

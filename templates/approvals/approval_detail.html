@@ -30,7 +30,7 @@
             <div class="card-body">
                 <h5 class="fw-bold mb-3">{{ req.title }}</h5>
                 <div class="row g-2 mb-3 small">
-                    <div class="col-sm-6"><strong>Người trình:</strong> {{ req.requester.get_full_name|default:req.requester.username }}</div>
+                    <div class="col-sm-6"><strong>Người trình:</strong> {{ req.requester.display_name|default:"Chưa xác định" }}</div>
                     <div class="col-sm-6"><strong>Thời gian gửi:</strong> {{ req.created_at|date:"d/m/Y H:i" }}</div>
                     {% if req.notes %}
                     <div class="col-12 mt-2">
@@ -50,7 +50,7 @@
                             <strong>{{ step.name }}</strong>
                             <div class="text-muted small">
                                 {% if step.specific_approver %}
-                                    Chỉ định: {{ step.specific_approver.get_full_name|default:step.specific_approver.username }}
+                                    Chỉ định: {{ step.specific_approver.display_name|default:"Chưa xác định" }}
                                 {% else %}
                                     Vai trò: {{ step.get_approver_role_display }}
                                 {% endif %}
@@ -83,7 +83,7 @@
                     {% for act in action_logs %}
                     <li class="list-group-item p-3">
                         <div class="d-flex justify-content-between">
-                            <strong>{{ act.actor.get_full_name|default:act.actor.username }}</strong>
+                            <strong>{{ act.actor.display_name|default:"Chưa xác định" }}</strong>
                             <span class="text-muted small">{{ act.action_date|date:"d/m/Y H:i" }}</span>
                         </div>
                         <div class="mt-1">

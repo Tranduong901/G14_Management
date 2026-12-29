@@ -232,7 +232,10 @@ def contract_create_view(request, employee_pk):
 @role_required([Role.QL, Role.ADMIN, Role.HR, Role.KHO, Role.BH, Role.KT])
 def attendance_list_view(request):
     """View manual attendance log."""
-    records = AttendanceRecord.objects.select_related('employee', 'employee__branch', 'shift', 'recorded_by').all()
+    records = AttendanceRecord.objects.select_related(
+        'employee', 'employee__branch', 'shift',
+        'recorded_by', 'recorded_by__employee_profile',
+    ).all()
     records = get_scoped_queryset(records, request.user, branch_field='employee__branch', user_field='recorded_by')
 
     date_str = request.GET.get('date', timezone.now().strftime('%Y-%m-%d'))

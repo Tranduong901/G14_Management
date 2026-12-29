@@ -27,7 +27,10 @@ class CustomerSerializer(serializers.ModelSerializer):
 
 class SalesOrderSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
-    staff_name = serializers.CharField(source='staff.username', read_only=True)
+    staff_name = serializers.SerializerMethodField()
+
+    def get_staff_name(self, obj):
+        return obj.staff.display_name if obj.staff else 'Chưa phân công'
     class Meta:
         model = SalesOrder
         fields = ['id', 'code', 'customer', 'customer_name', 'staff', 'staff_name', 'order_date', 'status', 'payment_method', 'payment_status', 'total_amount']

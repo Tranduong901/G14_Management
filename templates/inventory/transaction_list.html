@@ -84,7 +84,7 @@
                     </td>
                     <td><code>{{ tx.reference_code }}</code></td>
                     <td class="text-muted small">{{ tx.notes|default:"--" }}</td>
-                    <td><small class="text-muted">{{ tx.created_by.username|default:"Hệ thống" }}</small></td>
+                    <td><small class="text-muted">{{ tx.created_by.display_name|default:"Hệ thống" }}</small></td>
                 </tr>
                 {% empty %}
                 <tr>

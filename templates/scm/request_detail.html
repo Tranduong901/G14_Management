@@ -107,10 +107,10 @@
                             {% else %}<span class="badge bg-danger">Từ chối</span>{% endif %}
                         </td>
                     </tr>
-                    <tr><th class="text-muted">Người lập:</th><td><strong>{{ req_obj.requester.username|default:"--" }}</strong></td></tr>
+                    <tr><th class="text-muted">Người lập:</th><td><strong>{{ req_obj.requester.display_name|default:"Chưa xác định" }}</strong></td></tr>
                     <tr><th class="text-muted">Thời điểm lập:</th><td>{{ req_obj.created_at|date:"d/m/Y H:i" }}</td></tr>
                     {% if req_obj.approver %}
-                    <tr><th class="text-muted">Người duyệt:</th><td>{{ req_obj.approver.username }}</td></tr>
+                    <tr><th class="text-muted">Người duyệt:</th><td>{{ req_obj.approver.display_name|default:"Chưa duyệt" }}</td></tr>
                     <tr><th class="text-muted">Thời điểm duyệt:</th><td>{{ req_obj.approved_at|date:"d/m/Y H:i" }}</td></tr>
                     {% endif %}
                 </table>

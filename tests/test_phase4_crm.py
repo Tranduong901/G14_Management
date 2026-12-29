@@ -162,3 +162,24 @@ class Phase4CRMTestCase(TestCase):
         self.assertEqual(analytics['won_opps'], 1)
         self.assertEqual(analytics['total_won_value'], 100000000.0)
         self.assertAlmostEqual(analytics['win_rate'], 33.3, places=1)
+
+    def test_05_funnel_template_uses_fixed_chart_container_and_responsive_columns(self):
+        Opportunity.objects.create(
+            code=generate_opportunity_code(),
+            name='Opp Funnel Layout',
+            stage=OpportunityStage.PROSPECTING,
+            expected_revenue=Decimal('50000000'),
+            assigned_to=self.sales_user,
+            branch=self.branch,
+        )
+
+        self.client.force_login(self.manager_user)
+        response = self.client.get('/crm/funnel/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'funnel-chart-wrap')
+        self.assertContains(response, 'height: 320px')
+        self.assertContains(response, 'maintainAspectRatio: false')
+        self.assertContains(response, 'col-12 col-lg-7')
+        self.assertContains(response, 'col-12 col-lg-5')
+        self.assertContains(response, 'Tìm hiểu nhu cầu')

@@ -74,7 +74,7 @@
                     <td>{{ lead.company|default:"-" }}</td>
                     <td><span class="badge bg-light text-dark border">{{ lead.get_source_display }}</span></td>
                     <td>{{ lead.branch.name|default:"Hội sở" }}</td>
-                    <td>{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}</td>
+                    <td>{{ lead.assigned_to.display_name|default:"Chưa phân công" }}</td>
                     <td>
                         {% if lead.status == 'NEW' %}
                         <span class="badge bg-primary-subtle text-primary">Mới tiếp nhận</span>

@@ -2,6 +2,39 @@
 
 {% block title %}Báo cáo Phễu bán hàng (Sales Funnel) - G14 SYSTEM{% endblock %}
 
+{% block extra_css %}
+<style>
+    .funnel-chart-card,
+    .funnel-detail-card {
+        min-width: 0;
+    }
+    .funnel-chart-wrap {
+        position: relative;
+        width: 100%;
+        height: 320px;
+        max-height: 320px;
+        min-height: 320px;
+        overflow: hidden;
+    }
+    .funnel-chart-wrap canvas {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100%;
+        max-height: 320px;
+    }
+    @media (max-width: 575.98px) {
+        .funnel-chart-wrap {
+            height: 300px;
+            max-height: 300px;
+            min-height: 300px;
+        }
+        .funnel-chart-wrap canvas {
+            max-height: 300px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
@@ -52,20 +85,22 @@
 
 <div class="row g-4 mb-4">
     <!-- Cột trái: Biểu đồ Chart.js trực quan -->
-    <div class="col-md-7">
-        <div class="card border-0 shadow-sm h-100">
+    <div class="col-12 col-lg-7">
+        <div class="funnel-chart-card card border-0 shadow-sm h-100">
             <div class="card-header bg-white py-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Biểu đồ các giai đoạn trong Phễu bán hàng</h6>
             </div>
-            <div class="card-body">
-                <canvas id="funnelChart" height="260"></canvas>
+            <div class="card-body p-3">
+                <div class="funnel-chart-wrap">
+                    <canvas id="funnelChart" role="img" aria-label="Biểu đồ số lượng cơ hội theo từng giai đoạn phễu bán hàng"></canvas>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Cột phải: Bảng số liệu chi tiết các giai đoạn -->
-    <div class="col-md-5">
-        <div class="card border-0 shadow-sm h-100">
+    <div class="col-12 col-lg-5">
+        <div class="funnel-detail-card card border-0 shadow-sm h-100">
             <div class="card-header bg-white py-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-table me-2 text-secondary"></i>Chi tiết cơ hội theo từng giai đoạn</h6>
             </div>
@@ -105,13 +140,24 @@
 </div>
 
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
+    (function () {
+        let funnelChartInstance = null;
+
+        function renderFunnelChart() {
         const labels = {{ stage_labels_json|safe }};
         const counts = {{ stage_counts_json|safe }};
         const revenues = {{ stage_revenues_json|safe }};
 
-        const ctx = document.getElementById('funnelChart').getContext('2d');
-        new Chart(ctx, {
+            const canvas = document.getElementById('funnelChart');
+            if (!canvas) return;
+
+            if (funnelChartInstance) {
+                funnelChartInstance.destroy();
+                funnelChartInstance = null;
+            }
+
+            const ctx = canvas.getContext('2d');
+            funnelChartInstance = new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: labels,
@@ -137,6 +183,7 @@
                 indexAxis: 'y', // Biểu đồ ngang dạng phễu
                 responsive: true,
                 maintainAspectRatio: false,
+                resizeDelay: 100,
                 plugins: {
                     legend: { display: false },
                     tooltip: {
@@ -152,10 +199,25 @@
                     x: {
                         beginAtZero: true,
                         ticks: { stepSize: 1 }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#475569',
+                            font: { size: 11 }
+                        },
+                        grid: {
+                            display: false
+                        }
                     }
                 }
             }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', renderFunnelChart);
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) renderFunnelChart();
         });
-    });
+    })();
 </script>
 {% endblock %}

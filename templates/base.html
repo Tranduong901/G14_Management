@@ -429,7 +429,7 @@
                 <div class="dropdown">
                     <button class="btn btn-light dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown">
                         <i class="bi bi-person-circle fs-5"></i>
-                        <span>{{ user.get_full_name|default:user.username }}</span>
+                        <span>{{ user.display_name }}</span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                         <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> Thông tin cá nhân</a></li>

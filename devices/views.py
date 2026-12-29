@@ -127,7 +127,10 @@ def warranty_create_view(request):
 @role_required([Role.QL, Role.BH, Role.ADMIN])
 def warranty_detail_view(request, pk):
     claim = get_object_or_404(
-        WarrantyReturn.objects.select_related('item__product', 'customer', 'replacement_item', 'created_by'),
+        WarrantyReturn.objects.select_related(
+            'item__product', 'customer', 'replacement_item',
+            'created_by', 'created_by__employee_profile',
+        ),
         pk=pk
     )
     resolve_form = WarrantyResolveForm() if claim.status in [WarrantyStatus.PENDING, WarrantyStatus.PROCESSING] else None

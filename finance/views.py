@@ -25,7 +25,9 @@ from catalog.models import Supplier
 @login_required
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def cash_ledger_list_view(request):
-    ledgers = get_scoped_cash_ledger_queryset(request.user).select_related('recorded_by')
+    ledgers = get_scoped_cash_ledger_queryset(request.user).select_related(
+        'recorded_by', 'recorded_by__employee_profile',
+    )
     q = request.GET.get('q', '').strip()
     tx_type = request.GET.get('type', '')
     method = request.GET.get('method', '')

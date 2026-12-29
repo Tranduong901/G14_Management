@@ -42,7 +42,7 @@
                         {% if item.notes %}<div class="text-muted small">{{ item.notes|truncatechars:60 }}</div>{% endif %}
                     </td>
                     <td><span class="badge bg-primary-subtle text-primary">{{ item.workflow.name }}</span></td>
-                    <td>{{ item.requester.get_full_name|default:item.requester.username }}</td>
+                    <td>{{ item.requester.display_name|default:"Chưa xác định" }}</td>
                     <td>
                         <span class="badge bg-warning-subtle text-dark border">
                             Bước {{ item.current_step }}: {{ item.current_step_config.name|default:"Phê duyệt" }}

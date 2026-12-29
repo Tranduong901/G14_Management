@@ -98,7 +98,7 @@
                         {% endif %}
                     </td>
                     <td>{{ opp.branch.name|default:"Hội sở" }}</td>
-                    <td>{{ opp.assigned_to.get_full_name|default:opp.assigned_to.username }}</td>
+                    <td>{{ opp.assigned_to.display_name|default:"Chưa phân công" }}</td>
                     <td>
                         {% if opp.converted_order %}
                         <a href="{% url 'sales:order_detail' opp.converted_order.pk %}" class="badge bg-success-subtle text-success border text-decoration-none">

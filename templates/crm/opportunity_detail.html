@@ -6,7 +6,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h4 class="fw-bold mb-1"><i class="bi bi-bullseye me-2 text-primary"></i>{{ opp.name }} ({{ opp.code }})</h4>
-        <p class="text-muted small mb-0">Phụ trách: <strong>{{ opp.assigned_to.get_full_name|default:opp.assigned_to.username }}</strong> &bull; Chi nhánh: {{ opp.branch.name|default:"Hội sở" }}</p>
+        <p class="text-muted small mb-0">Phụ trách: <strong>{{ opp.assigned_to.display_name|default:"Chưa phân công" }}</strong> &bull; Chi nhánh: {{ opp.branch.name|default:"Hội sở" }}</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{% url 'crm:opportunity_list' %}" class="btn btn-outline-secondary">
@@ -94,7 +94,7 @@
                     <tr><td class="text-muted">Lead gốc:</td><td>{{ opp.lead.name|default:"-" }}</td></tr>
                     <tr><td class="text-muted">Khách hàng F04:</td><td>{{ opp.customer.name|default:"-" }}</td></tr>
                     <tr><td class="text-muted">Chi nhánh:</td><td>{{ opp.branch.name|default:"Hội sở" }}</td></tr>
-                    <tr><td class="text-muted">Người phụ trách:</td><td>{{ opp.assigned_to.get_full_name|default:opp.assigned_to.username }}</td></tr>
+                    <tr><td class="text-muted">Người phụ trách:</td><td>{{ opp.assigned_to.display_name|default:"Chưa phân công" }}</td></tr>
                     <tr><td class="text-muted">Ngày tạo:</td><td>{{ opp.created_at|date:"d/m/Y H:i" }}</td></tr>
                     {% if opp.notes %}
                     <tr><td class="text-muted">Ghi chú:</td><td>{{ opp.notes }}</td></tr>
@@ -130,7 +130,7 @@
                             </span>
                         </div>
                         <div class="small text-muted mb-1">
-                            <i class="bi bi-calendar3 me-1"></i> Hạn: {{ act.due_date|date:"d/m/Y H:i" }} &bull; Phụ trách: {{ act.assigned_to.username }}
+                            <i class="bi bi-calendar3 me-1"></i> Hạn: {{ act.due_date|date:"d/m/Y H:i" }} &bull; Phụ trách: {{ act.assigned_to.display_name|default:"Chưa phân công" }}
                         </div>
                         {% if act.result %}
                         <div class="p-2 bg-light rounded small mt-2">

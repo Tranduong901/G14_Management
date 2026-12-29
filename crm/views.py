@@ -38,7 +38,7 @@ from crm.services import (
 @login_required
 @role_required([Role.BH, Role.QL, Role.ADMIN])
 def lead_list_view(request):
-    leads = Lead.objects.select_related('assigned_to', 'branch', 'converted_customer').all()
+    leads = Lead.objects.select_related('assigned_to', 'assigned_to__employee_profile', 'branch', 'converted_customer').all()
     leads = get_scoped_queryset(leads, request.user, branch_field='branch', user_field='assigned_to')
 
     q = request.GET.get('q', '').strip()
@@ -168,7 +168,10 @@ def lead_convert_to_opp_view(request, pk):
 @login_required
 @role_required([Role.BH, Role.QL, Role.ADMIN])
 def opportunity_list_view(request):
-    opps = Opportunity.objects.select_related('lead', 'customer', 'assigned_to', 'branch', 'converted_order').all()
+    opps = Opportunity.objects.select_related(
+        'lead', 'customer', 'assigned_to', 'assigned_to__employee_profile',
+        'branch', 'converted_order',
+    ).all()
     opps = get_scoped_queryset(opps, request.user, branch_field='branch', user_field='assigned_to')
 
     q = request.GET.get('q', '').strip()
@@ -230,10 +233,13 @@ def opportunity_create_view(request):
 @role_required([Role.BH, Role.QL, Role.ADMIN])
 def opportunity_detail_view(request, pk):
     opp = get_object_or_404(
-        Opportunity.objects.select_related('lead', 'customer', 'assigned_to', 'branch', 'converted_order'),
+        Opportunity.objects.select_related(
+            'lead', 'customer', 'assigned_to', 'assigned_to__employee_profile',
+            'branch', 'converted_order',
+        ),
         pk=pk
     )
-    activities = opp.activities.select_related('assigned_to').all().order_by('-due_date')
+    activities = opp.activities.select_related('assigned_to', 'assigned_to__employee_profile').all().order_by('-due_date')
 
     if request.method == 'POST' and 'convert_to_order' in request.POST:
         customer, order = convert_opportunity_to_customer_and_order(opp, user=request.user)
@@ -296,7 +302,9 @@ def opportunity_delete_view(request, pk):
 @login_required
 @role_required([Role.BH, Role.QL, Role.ADMIN])
 def activity_list_view(request):
-    activities = CrmActivity.objects.select_related('lead', 'opportunity', 'assigned_to').all()
+    activities = CrmActivity.objects.select_related(
+        'lead', 'opportunity', 'assigned_to', 'assigned_to__employee_profile',
+    ).all()
     status = request.GET.get('status', '')
     act_type = request.GET.get('type', '')
 

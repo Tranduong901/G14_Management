@@ -74,7 +74,7 @@
                         <div class="small text-muted">{{ o.customer.phone }}</div>
                     </td>
                     <td>
-                        <span class="badge bg-light text-dark border">{{ o.staff.username|default:"--" }}</span>
+                        <span class="badge bg-light text-dark border">{{ o.staff.display_name|default:"Chưa phân công" }}</span>
                     </td>
                     <td>{{ o.order_date|date:"d/m/Y H:i" }}</td>
                     <td class="text-end fw-bold text-primary">{{ o.total_amount|floatformat:0|intcomma }} đ</td>

@@ -77,7 +77,7 @@ def pending_approvals_view(request):
     """Lists requests waiting for approval by the current user."""
     user = request.user
     pending_qs = ApprovalRequest.objects.filter(status=ApprovalStatus.PENDING).select_related(
-        'workflow', 'requester', 'content_type'
+        'workflow', 'requester', 'requester__employee_profile', 'content_type'
     ).order_by('-created_at')
 
     # Filter by user role / specific approver / superuser
@@ -88,7 +88,7 @@ def pending_approvals_view(request):
 
     # History of requests I submitted
     my_submitted = ApprovalRequest.objects.filter(requester=user).select_related(
-        'workflow', 'content_type'
+        'workflow', 'requester__employee_profile', 'content_type'
     ).order_by('-created_at')[:20]
 
     return render(request, 'approvals/pending_list.html', {
@@ -99,7 +99,9 @@ def pending_approvals_view(request):
 @login_required
 def approval_detail_view(request, pk):
     approval_req = get_object_or_404(
-        ApprovalRequest.objects.select_related('workflow', 'requester', 'content_type'),
+        ApprovalRequest.objects.select_related(
+            'workflow', 'requester', 'requester__employee_profile', 'content_type',
+        ),
         pk=pk
     )
     can_approve = approval_req.can_user_approve(request.user) and approval_req.status == ApprovalStatus.PENDING

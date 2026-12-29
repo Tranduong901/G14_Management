@@ -10,6 +10,7 @@ from catalog.models import Product, Customer, Supplier
 from finance.models import CashLedger, Payable, LedgerType, PayableStatus
 from scm.models import PurchaseRequest, PurchaseRequestStatus
 from devices.models import ProductItem, WarrantyReturn, ItemStatus
+from accounts.models import User
 
 from accounts.scoping import get_scoped_queryset, get_scoped_stock
 from finance.services import get_scoped_cash_ledger_queryset, get_scoped_payable_queryset
@@ -234,11 +235,19 @@ def get_revenue_report_data(from_date=None, to_date=None, staff_id=None, categor
     )
 
     # Staff KPI breakdown (BR12, TC06)
-    staff_breakdown = (
+    staff_breakdown = list(
         orders.values('staff__id', 'staff__username', 'staff__first_name', 'staff__last_name')
         .annotate(order_count=Count('id'), total_sales=Sum('total_amount'))
         .order_by('-total_sales')
     )
+    staff_ids = [row['staff__id'] for row in staff_breakdown if row['staff__id']]
+    staff_by_id = {
+        user.pk: user
+        for user in User.objects.select_related('employee_profile').filter(pk__in=staff_ids)
+    }
+    for row in staff_breakdown:
+        staff = staff_by_id.get(row['staff__id'])
+        row['staff_name'] = staff.display_name if staff else 'Chưa phân công'
 
     total_revenue = orders.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
 

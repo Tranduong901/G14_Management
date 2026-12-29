@@ -28,7 +28,7 @@
                 <select name="staff" class="form-select">
                     <option value="">-- Tất cả nhân viên --</option>
                     {% for u in staff_users %}
-                    <option value="{{ u.id }}" {% if staff_filter == u.id|stringformat:"i" %}selected{% endif %}>{{ u.username }} ({{ u.get_full_name }})</option>
+                    <option value="{{ u.id }}" {% if staff_filter == u.id|stringformat:"i" %}selected{% endif %}>{{ u.display_name }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -72,8 +72,7 @@
                         {% for s in data.staff_breakdown %}
                         <tr>
                             <td>
-                                <strong>{{ s.staff__username|default:"Chưa phân công" }}</strong>
-                                {% if s.staff__first_name %}<div class="small text-muted">{{ s.staff__first_name }} {{ s.staff__last_name }}</div>{% endif %}
+                                <strong>{{ s.staff_name|default:"Chưa phân công" }}</strong>
                             </td>
                             <td class="text-center">{{ s.order_count }}</td>
                             <td class="text-end fw-bold text-success">{{ s.total_sales|floatformat:0|intcomma }} đ</td>

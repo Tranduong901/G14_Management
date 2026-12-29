@@ -39,7 +39,7 @@
                         </div>
                         <span class="badge bg-secondary-subtle text-dark">
                             {% if step.specific_approver %}
-                                {{ step.specific_approver.get_full_name|default:step.specific_approver.username }}
+                                {{ step.specific_approver.display_name|default:"Chưa xác định" }}
                             {% else %}
                                 Vai trò: {{ step.get_approver_role_display }}
                             {% endif %}

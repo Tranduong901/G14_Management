@@ -90,7 +90,7 @@
                         <span class="badge bg-secondary py-1 px-2">Đã hủy</span>
                         {% endif %}
                     </td>
-                    <td><small class="text-muted">{{ r.created_by.username|default:"--" }}</small></td>
+                    <td><small class="text-muted">{{ r.created_by.display_name|default:"Chưa xác định" }}</small></td>
                     <td class="text-end">
                         <a href="{% url 'purchasing:receipt_detail' r.pk %}" class="btn btn-sm btn-outline-info" title="Xem chi tiết">
                             <i class="bi bi-eye"></i>

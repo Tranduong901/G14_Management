@@ -16,7 +16,7 @@ from inventory.models import Warehouse
 @login_required
 @role_required([Role.QL, Role.BH, Role.KT, Role.ADMIN])
 def order_list_view(request):
-    orders = SalesOrder.objects.select_related('customer', 'staff').all()
+    orders = SalesOrder.objects.select_related('customer', 'staff', 'staff__employee_profile').all()
     q = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
     customer_id = request.GET.get('customer', '')
@@ -55,7 +55,7 @@ def order_list_view(request):
 @role_required([Role.QL, Role.BH, Role.KT, Role.ADMIN])
 def order_detail_view(request, pk):
     order = get_object_or_404(
-        SalesOrder.objects.select_related('customer', 'staff'),
+        SalesOrder.objects.select_related('customer', 'staff', 'staff__employee_profile'),
         pk=pk
     )
     details = order.details.select_related('product').all()
@@ -144,7 +144,7 @@ def order_cancel_view(request, pk):
 @login_required
 def order_invoice_view(request, pk):
     order = get_object_or_404(
-        SalesOrder.objects.select_related('customer', 'staff'),
+        SalesOrder.objects.select_related('customer', 'staff', 'staff__employee_profile'),
         pk=pk
     )
     details = order.details.select_related('product').all()

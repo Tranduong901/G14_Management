@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from accounts.models import Branch, DataScope, Role, User
 from auditlog.models import AuditLog
+from hr.models import Employee
 
 
 class QuickLoginSecurityTests(TestCase):
@@ -169,6 +170,34 @@ class QuickLoginSecurityTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('error', response.json())
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_display_name_prefers_linked_employee_and_falls_back_safely(self):
+        user = User.objects.get(username='bh_hn')
+        Employee.objects.create(
+            code='NV-DISPLAY-TEST',
+            full_name='Nguyễn Văn Bán Hàng',
+            department='KD',
+            position='Nhân viên bán hàng',
+            phone='0900000001',
+            user=user,
+        )
+        self.assertEqual(user.display_name, 'Nguyễn Văn Bán Hàng')
+
+        user_without_employee = User.objects.create_user(
+            username='no_employee',
+            password='Password@1',
+            first_name='An',
+            last_name='Nguyễn',
+            role=Role.BH,
+        )
+        self.assertEqual(user_without_employee.display_name, 'An Nguyễn')
+
+        user_without_name = User.objects.create_user(
+            username='unknown_user',
+            password='Password@1',
+            role=Role.BH,
+        )
+        self.assertEqual(user_without_name.display_name, 'Chưa xác định')
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
     def test_06_wrong_role_scope_or_branch_rejected(self):

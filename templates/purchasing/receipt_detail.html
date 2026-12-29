@@ -109,7 +109,7 @@
                     </tr>
                     <tr>
                         <th class="text-muted">Người lập:</th>
-                        <td>{{ receipt.created_by.username|default:"--" }}</td>
+                        <td>{{ receipt.created_by.display_name|default:"Chưa xác định" }}</td>
                     </tr>
                     {% if receipt.completed_at %}
                     <tr>

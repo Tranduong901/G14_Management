@@ -86,7 +86,7 @@
                     {% for log in audit_logs %}
                     <li class="list-group-item p-3">
                         <div class="d-flex justify-content-between mb-1">
-                            <strong>{{ log.modified_by.get_full_name|default:log.modified_by.username }}</strong>
+                            <strong>{{ log.modified_by.display_name|default:"Chưa xác định" }}</strong>
                             <span class="text-muted">{{ log.modified_at|date:"d/m/Y H:i:s" }}</span>
                         </div>
                         <div class="mb-2">

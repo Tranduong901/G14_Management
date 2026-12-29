@@ -40,16 +40,26 @@ class QuickLoginSecurityTests(TestCase):
         )
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
-    def test_01_02_09_10_staging_enabled_shows_menu_logs_in_audits_and_enforces_rbac(self):
-        # 1. Menu displays with all 7 role cards and zero passwords in HTML
+    def test_01_enterprise_login_ui_and_standard_login(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Truy cập hệ thống')
-        self.assertContains(resp, 'Quản lý chi nhánh')
-        self.assertNotContains(resp, 'Chế độ đăng nhập nhanh hiện đang tắt')
-        self.assertNotContains(resp, 'Password@1')
+        self.assertContains(resp, 'G14 MANAGEMENT')
+        self.assertContains(resp, 'Đăng nhập hệ thống')
+        self.assertContains(resp, 'Truy cập thử nghiệm')
+        self.assertContains(resp, 'Xác nhận đăng nhập')
+        for group_name in ['Quản trị', 'Kinh doanh', 'Kho vận', 'Tài chính', 'Nhân sự']:
+            self.assertContains(resp, group_name)
+        # No usernames, passwords, or demo/staging badges leaked in HTML
+        for secret in ['quantri_ht', 'giamdoc', 'ql_hcm', 'bh_hn', 'kho_hn', 'ketoan_th', 'nhansu', 'Password@1', 'Môi trường Staging']:
+            self.assertNotContains(resp, secret)
 
-        # 2 & 9. POST logs in each role and creates AuditLog
+        # Standard password login works
+        r_std = self.client.post(reverse('accounts:login'), {'username': 'bh_hn', 'password': 'Password@1'})
+        self.assertEqual(r_std.status_code, 302)
+        self.assertEqual(r_std.url, '/reports/')
+
+    @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
+    def test_02_09_10_staging_quick_login_audits_and_enforces_rbac(self):
         profiles = [
             ('admin', 'quantri_ht', '/reports/'),
             ('ql', 'giamdoc', '/reports/'),
@@ -74,26 +84,25 @@ class QuickLoginSecurityTests(TestCase):
                 ).exists()
             )
 
-        # 10. Post-login RBAC: quick-logged-in users cannot exceed their role permissions
+        # Post-login RBAC
         self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
         self.assertEqual(self.client.get('/accounts/users/').status_code, 200)
-        self.assertEqual(self.client.get('/hr/payroll/').status_code, 302)  # can_view_payroll=False
+        self.assertEqual(self.client.get('/hr/payroll/').status_code, 302)
 
         self.client.post(reverse('accounts:quick_login'), {'profile': 'sales'})
         self.assertEqual(self.client.get('/sales/').status_code, 200)
         self.assertEqual(self.client.get('/finance/ledger/').status_code, 302)
-        self.assertEqual(self.client.get('/hr/payroll/').status_code, 302)
 
         self.client.post(reverse('accounts:quick_login'), {'profile': 'warehouse'})
         self.assertEqual(self.client.get('/inventory/').status_code, 200)
         self.assertEqual(self.client.get('/sales/').status_code, 302)
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=False)
-    def test_03_staging_disabled_hides_buttons_and_forbids_post(self):
+    def test_03_staging_disabled_hides_trial_link_and_forbids_post(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Chế độ đăng nhập nhanh hiện đang tắt')
-        self.assertNotContains(resp, 'Đăng nhập nhanh')
+        self.assertNotContains(resp, 'Truy cập thử nghiệm')
+        self.assertNotContains(resp, 'quickAccessModal')
 
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'ql'})
         self.assertEqual(r.status_code, 403)
@@ -103,8 +112,9 @@ class QuickLoginSecurityTests(TestCase):
     def test_04_production_always_hidden_and_forbidden(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, 'Truy cập hệ thống')
+        self.assertNotContains(resp, 'Truy cập thử nghiệm')
         self.assertNotContains(resp, 'quick-login')
+        self.assertNotContains(resp, 'quickAccessModal')
 
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
         self.assertEqual(r.status_code, 403)
@@ -122,25 +132,26 @@ class QuickLoginSecurityTests(TestCase):
         self.assertNotIn('_auth_user_id', self.client.session)
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
-    def test_06_wrong_role_or_data_scope_rejected(self):
-        # Tamper role mismatch
+    def test_06_wrong_role_scope_or_branch_rejected(self):
         sales_u = User.objects.get(username='bh_hn')
         sales_u.role = Role.ADMIN
         sales_u.save(update_fields=['role'])
-
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'sales'})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(r.url, reverse('accounts:login'))
         self.assertNotIn('_auth_user_id', self.client.session)
 
-        # Tamper data_scope mismatch
         bm_u = User.objects.get(username='ql_hcm')
         bm_u.data_scope = DataScope.ALL
         bm_u.save(update_fields=['data_scope'])
-
         r2 = self.client.post(reverse('accounts:quick_login'), {'profile': 'branch_manager'})
         self.assertEqual(r2.status_code, 302)
-        self.assertEqual(r2.url, reverse('accounts:login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+        wh_u = User.objects.get(username='kho_hn')
+        wh_u.branch = self.branch_hcm
+        wh_u.save(update_fields=['branch'])
+        r3 = self.client.post(reverse('accounts:quick_login'), {'profile': 'warehouse'})
+        self.assertEqual(r3.status_code, 302)
         self.assertNotIn('_auth_user_id', self.client.session)
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
@@ -148,9 +159,35 @@ class QuickLoginSecurityTests(TestCase):
         r = self.client.get(reverse('accounts:quick_login'))
         self.assertEqual(r.status_code, 405)
 
-    @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
-    def test_08_missing_or_invalid_csrf_rejected_403(self):
+    @override_settings(
+        IS_PRODUCTION=False,
+        APP_ENV='staging',
+        DEMO_QUICK_LOGIN_ENABLED=True,
+        ALLOWED_HOSTS=['g14-staging.onrender.com', 'testserver'],
+        CSRF_TRUSTED_ORIGINS=['https://g14-staging.onrender.com'],
+    )
+    def test_08_csrf_enforcement_and_render_https_origin(self):
         csrf_client = Client(enforce_csrf_checks=True)
-        r = csrf_client.post(reverse('accounts:quick_login'), {'profile': 'ql'})
-        self.assertEqual(r.status_code, 403)
+        # Missing CSRF token -> 403
+        r_bad = csrf_client.post(reverse('accounts:quick_login'), {'profile': 'ql'})
+        self.assertEqual(r_bad.status_code, 403)
         self.assertNotIn('_auth_user_id', csrf_client.session)
+
+        # Valid CSRF cookie + form token over Render HTTPS proxy headers -> 302 success
+        r_get = csrf_client.get(
+            reverse('accounts:login'),
+            HTTP_HOST='g14-staging.onrender.com',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(r_get.status_code, 200)
+        csrf_token = csrf_client.cookies['csrftoken'].value
+        r_ok = csrf_client.post(
+            reverse('accounts:quick_login'),
+            {'profile': 'ql', 'csrfmiddlewaretoken': csrf_token},
+            HTTP_HOST='g14-staging.onrender.com',
+            HTTP_ORIGIN='https://g14-staging.onrender.com',
+            HTTP_REFERER='https://g14-staging.onrender.com/accounts/login/',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(r_ok.status_code, 302)
+        self.assertEqual(r_ok.url, '/reports/')

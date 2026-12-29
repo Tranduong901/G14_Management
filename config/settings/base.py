@@ -159,6 +159,20 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 FORECAST_MOVING_AVG_MONTHS = int(os.getenv('FORECAST_MOVING_AVG_MONTHS', 3))
 AUDIT_ADJUSTMENT_LIMIT = int(os.getenv('AUDIT_ADJUSTMENT_LIMIT', 5000000))  # 5,000,000 VND
 
+# Proxy & CSRF configuration (supports Render reverse proxy on both staging and production)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+_render_external_hostname = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_external_hostname:
+    _render_origin = f'https://{_render_external_hostname}'
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+
 # Environment & Quick Login safety settings (OFF by default unless explicitly enabled on staging)
 APP_ENV = os.getenv('APP_ENV', '').strip().lower()
 IS_PRODUCTION = (

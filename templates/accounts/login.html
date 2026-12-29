@@ -1,201 +1,409 @@
 {% extends 'base.html' %}
 
-{% block title %}Đăng nhập - G14 SYSTEM{% endblock %}
+{% block title %}Đăng nhập — G14 MANAGEMENT{% endblock %}
 
 {% block extra_css %}
 <style>
+    :root {
+        --g14-brand: #0b4f8c;
+        --g14-brand-accent: #0d6efd;
+        --g14-surface: #ffffff;
+        --g14-bg-top: #f4f8fc;
+        --g14-bg-bottom: #e8f1fb;
+        --g14-border: #dce6f2;
+        --g14-ink: #0f172a;
+        --g14-muted: #64748b;
+    }
     body {
-        background: linear-gradient(135deg, #f1f5f9 0%, #e0f2fe 50%, #f8fafc 100%);
+        background: linear-gradient(160deg, var(--g14-bg-top) 0%, #ffffff 50%, var(--g14-bg-bottom) 100%);
+        color: var(--g14-ink);
     }
-    .login-shell {
-        min-height: calc(100vh - 48px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px 0;
-    }
-    .login-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        box-shadow: 0 20px 45px -20px rgba(15, 23, 42, 0.18);
-        overflow: hidden;
-        background: #ffffff;
-    }
-    .login-brand-icon {
-        width: 56px;
-        height: 56px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #0d6efd 0%, #0284c7 100%);
-        color: #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 8px 20px -6px rgba(13, 110, 253, 0.5);
-    }
-    .quick-panel {
-        background: #f8fafc;
-        border-left: 1px solid #e2e8f0;
-    }
-    @media (max-width: 991.98px) {
-        .quick-panel {
-            border-left: none;
-            border-top: 1px solid #e2e8f0;
-        }
-    }
-    .role-card {
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        background: #ffffff;
-        padding: 14px;
-        height: 100%;
+    .main-content {
+        padding: 16px;
         display: flex;
         flex-direction: column;
-        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        min-height: 100vh;
     }
-    .role-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 20px -12px rgba(15, 23, 42, 0.22);
-        border-color: #cbd5e1;
+    .enterprise-login-wrap {
+        flex: 1 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 0;
     }
-    .role-icon {
+    .enterprise-card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--g14-surface);
+        border: 1px solid var(--g14-border);
+        border-radius: 14px;
+        box-shadow: 0 14px 36px -18px rgba(11, 79, 140, 0.22), 0 2px 6px rgba(15, 23, 42, 0.04);
+        padding: 36px 32px 30px;
+    }
+    @media (max-width: 480px) {
+        .enterprise-card {
+            padding: 28px 20px 24px;
+        }
+    }
+    .brand-lockup {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 22px;
+    }
+    .brand-mark {
         width: 38px;
         height: 38px;
         border-radius: 10px;
+        background: linear-gradient(135deg, var(--g14-brand) 0%, var(--g14-brand-accent) 100%);
+        color: #ffffff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-size: 1.15rem;
-        flex-shrink: 0;
+        box-shadow: 0 6px 14px -6px rgba(13, 110, 253, 0.55);
     }
-    .role-scope {
-        font-size: 0.72rem;
+    .brand-name {
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: var(--g14-brand);
+    }
+    .login-heading {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: var(--g14-ink);
+        margin-bottom: 4px;
+        text-align: center;
+    }
+    .login-subheading {
+        font-size: 0.85rem;
+        color: var(--g14-muted);
+        text-align: center;
+        margin-bottom: 24px;
+    }
+    .enterprise-card .form-label {
+        font-size: 0.82rem;
         font-weight: 600;
-        color: #475569;
-        background: #f1f5f9;
-        border-radius: 999px;
-        padding: 3px 9px;
-        display: inline-block;
+        color: #334155;
+        margin-bottom: 6px;
     }
-    .role-desc {
+    .enterprise-card .form-control {
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        padding: 10px 13px;
+        font-size: 0.93rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .enterprise-card .form-control:focus {
+        border-color: var(--g14-brand-accent);
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.12);
+    }
+    .password-wrap {
+        position: relative;
+    }
+    .password-wrap .form-control {
+        padding-right: 42px;
+    }
+    .password-toggle-btn {
+        position: absolute;
+        top: 50%;
+        right: 8px;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: var(--g14-muted);
+        padding: 4px 6px;
+        border-radius: 6px;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .password-toggle-btn:hover {
+        color: var(--g14-brand);
+        background: #f1f5f9;
+    }
+    .btn-enterprise {
+        background: var(--g14-brand);
+        border: 1px solid var(--g14-brand);
+        color: #ffffff;
+        border-radius: 9px;
+        padding: 11px 16px;
+        font-size: 0.93rem;
+        font-weight: 600;
+        transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-enterprise:hover, .btn-enterprise:focus {
+        background: #083d6e;
+        border-color: #083d6e;
+        color: #ffffff;
+    }
+    .login-footer {
+        margin-top: 20px;
+        text-align: center;
         font-size: 0.78rem;
-        color: #64748b;
-        line-height: 1.4;
-        margin-bottom: 10px;
-        flex-grow: 1;
+        color: var(--g14-muted);
+    }
+    .trial-link {
+        color: var(--g14-muted);
+        text-decoration: none;
+        font-size: 0.78rem;
+        border-bottom: 1px dashed #cbd5e1;
+        padding-bottom: 1px;
+        transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .trial-link:hover {
+        color: var(--g14-brand);
+        border-color: var(--g14-brand);
+    }
+    /* Quick Access Modal */
+    .quick-modal .modal-content {
+        border: 1px solid var(--g14-border);
+        border-radius: 14px;
+        box-shadow: 0 24px 48px -20px rgba(15, 23, 42, 0.25);
+    }
+    .quick-group-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--g14-brand);
+        margin-bottom: 8px;
+    }
+    .quick-role-btn {
+        width: 100%;
+        text-align: left;
+        background: #ffffff;
+        border: 1px solid var(--g14-border);
+        border-radius: 10px;
+        padding: 11px 13px;
+        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        cursor: pointer;
+    }
+    .quick-role-btn:hover {
+        border-color: #93c5fd;
+        background: #f8fbff;
+    }
+    .quick-role-btn.selected {
+        border-color: var(--g14-brand-accent);
+        background: #eff6ff;
+        box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.15);
+    }
+    .quick-confirm-box {
+        background: #f8fafc;
+        border: 1px solid var(--g14-border);
+        border-radius: 10px;
+        padding: 14px;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="login-shell">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="{% if is_production %}col-12 col-sm-9 col-md-7 col-lg-5 col-xl-4{% else %}col-12 col-xl-11{% endif %}">
-                <div class="login-card">
-                    <div class="row g-0">
-                        <!-- Standard Login Column -->
-                        <div class="{% if is_production %}col-12{% else %}col-lg-5 col-xl-4{% endif %} p-4 p-md-5 d-flex flex-column justify-content-center bg-white">
-                            <div class="text-center mb-4">
-                                <div class="login-brand-icon mb-3">
-                                    <i class="bi bi-cpu-fill fs-3"></i>
+<div class="enterprise-login-wrap">
+    <div class="enterprise-card">
+        <div class="brand-lockup">
+            <div class="brand-mark" aria-hidden="true">
+                <i class="bi bi-layers-half"></i>
+            </div>
+            <span class="brand-name">G14 MANAGEMENT</span>
+        </div>
+
+        <h1 class="login-heading">Đăng nhập</h1>
+        <p class="login-subheading">Sử dụng tài khoản doanh nghiệp được cấp để tiếp tục</p>
+
+        <form method="post" action="{% url 'accounts:login' %}" id="standardLoginForm" novalidate>
+            {% csrf_token %}
+            {% if request.GET.next %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% endif %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger border-0 bg-danger-subtle text-danger py-2 px-3 small rounded-3 mb-3" role="alert">
+                <i class="bi bi-exclamation-circle me-1"></i>
+                {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.username.id_for_label }}">Tên đăng nhập</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                <div class="text-danger small mt-1">{{ form.username.errors|striptags }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="{{ form.password.id_for_label }}">Mật khẩu</label>
+                <div class="password-wrap">
+                    {{ form.password }}
+                    <button type="button"
+                            class="password-toggle-btn"
+                            id="togglePasswordBtn"
+                            aria-label="Hiện mật khẩu"
+                            aria-pressed="false">
+                        <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                    </button>
+                </div>
+                {% if form.password.errors %}
+                <div class="text-danger small mt-1">{{ form.password.errors|striptags }}</div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-enterprise w-100" id="standardSubmitBtn">
+                Đăng nhập hệ thống
+            </button>
+        </form>
+    </div>
+
+    <footer class="login-footer">
+        <div><i class="bi bi-shield-lock me-1 text-primary"></i>Kết nối được bảo vệ &bull; &copy; 2026 G14 Management</div>
+        {% if not is_production and quick_login_enabled and quick_login_groups %}
+        <div class="mt-2">
+            <a href="#" class="trial-link" data-bs-toggle="modal" data-bs-target="#quickAccessModal">
+                Truy cập thử nghiệm
+            </a>
+        </div>
+        {% endif %}
+    </footer>
+</div>
+
+{% if not is_production and quick_login_enabled and quick_login_groups %}
+<!-- Quick Access Modal (rendered ONLY on explicitly enabled staging environment) -->
+<div class="modal fade quick-modal" id="quickAccessModal" tabindex="-1" aria-labelledby="quickAccessModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="quickAccessModalLabel">Truy cập thử nghiệm theo vai trò</h5>
+                    <p class="text-muted small mb-0">Chọn vai trò nghiệp vụ bên dưới và xác nhận để vào hệ thống</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+
+            <div class="modal-body px-4 py-3">
+                <div class="alert alert-danger border-0 bg-danger-subtle text-danger small py-2 px-3 d-none" id="quickLoginErrorBox" role="alert"></div>
+
+                {% for group in quick_login_groups %}
+                <div class="mb-3">
+                    <div class="quick-group-title">{{ group.name }}</div>
+                    <div class="row g-2">
+                        {% for card in group.cards %}
+                        <div class="col-12 col-md-6">
+                            <button type="button"
+                                    class="quick-role-btn"
+                                    data-role-key="{{ card.key }}"
+                                    data-role-title="{{ card.title }}"
+                                    data-role-scope="{{ card.scope_label }}">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold text-dark small">{{ card.title }}</span>
+                                    <span class="badge bg-light text-secondary border fw-normal">{{ card.scope_label }}</span>
                                 </div>
-                                <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em; color: #0f172a;">G14 SYSTEM</h3>
-                                <p class="text-muted small mb-0">Hệ thống quản trị doanh nghiệp phân phối thiết bị công nghệ</p>
-                            </div>
-
-                            <form method="post" action="{% url 'accounts:login' %}" novalidate>
-                                {% csrf_token %}
-                                {% if form.non_field_errors %}
-                                <div class="alert alert-danger py-2 small">
-                                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
-                                </div>
-                                {% endif %}
-
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold small text-secondary">Tên đăng nhập</label>
-                                    {{ form.username }}
-                                    {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors }}</div>{% endif %}
-                                </div>
-
-                                <div class="mb-4">
-                                    <label class="form-label fw-semibold small text-secondary">Mật khẩu</label>
-                                    {{ form.password }}
-                                    {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors }}</div>{% endif %}
-                                </div>
-
-                                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
-                                    <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập hệ thống
-                                </button>
-                            </form>
-
-                            <div class="mt-4 pt-3 border-top text-center text-muted" style="font-size: 0.78rem;">
-                                <i class="bi bi-shield-check text-success me-1"></i>
-                                Kết nối an toàn &bull; Sử dụng tài khoản doanh nghiệp được cấp để truy cập.
-                            </div>
+                                <div class="text-muted" style="font-size: 0.78rem; line-height: 1.35;">{{ card.description }}</div>
+                            </button>
                         </div>
-
-                        {% if not is_production %}
-                        <!-- Quick Access Column (hidden completely on production) -->
-                        <div class="col-lg-7 col-xl-8 p-4 p-md-5 quick-panel">
-                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-                                <div>
-                                    <h5 class="fw-bold mb-1" style="color: #0f172a;">
-                                        <i class="bi bi-lightning-charge-fill text-primary me-1"></i>Truy cập hệ thống
-                                    </h5>
-                                    <p class="text-muted small mb-0">Chọn vai trò để trải nghiệm các nghiệp vụ tương ứng trên môi trường staging.</p>
-                                </div>
-                                {% if quick_login_enabled %}
-                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
-                                    <i class="bi bi-check-circle-fill me-1"></i>Môi trường Staging
-                                </span>
-                                {% else %}
-                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2">
-                                    <i class="bi bi-lock-fill me-1"></i>Đã tắt truy cập nhanh
-                                </span>
-                                {% endif %}
-                            </div>
-
-                            {% if quick_login_enabled and quick_login_cards %}
-                            <div class="row g-3">
-                                {% for card in quick_login_cards %}
-                                <div class="col-12 col-md-6">
-                                    <div class="role-card">
-                                        <div class="d-flex align-items-center gap-2 mb-2">
-                                            <div class="role-icon" style="background: {{ card.bg }}; color: {{ card.accent }};">
-                                                <i class="bi {{ card.icon }}"></i>
-                                            </div>
-                                            <div class="min-w-0">
-                                                <div class="fw-bold text-dark small lh-sm">{{ card.title }}</div>
-                                                <span class="role-scope mt-1">{{ card.scope_label }}</span>
-                                            </div>
-                                        </div>
-                                        <p class="role-desc">{{ card.description }}</p>
-                                        <form method="post" action="{% url 'accounts:quick_login' %}" class="mt-auto">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="profile" value="{{ card.key }}">
-                                            <button type="submit" class="btn btn-sm w-100 fw-semibold" style="background: {{ card.bg }}; color: {{ card.accent }}; border: 1px solid {{ card.accent }}33;">
-                                                <i class="bi bi-arrow-right-circle me-1"></i>Đăng nhập nhanh
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                                {% endfor %}
-                            </div>
-                            {% else %}
-                            <div class="alert alert-light border d-flex align-items-start gap-2 mt-3 mb-0">
-                                <i class="bi bi-info-circle-fill text-secondary mt-1"></i>
-                                <div class="small text-muted">
-                                    <strong>Chế độ đăng nhập nhanh hiện đang tắt.</strong><br>
-                                    Vui lòng sử dụng biểu mẫu đăng nhập bằng tên đăng nhập và mật khẩu ở bên trái. (Chỉ kích hoạt lại trên môi trường staging đã xác minh qua cấu hình máy chủ.)
-                                </div>
-                            </div>
-                            {% endif %}
-                        </div>
-                        {% endif %}
+                        {% endfor %}
                     </div>
                 </div>
+                {% endfor %}
+
+                <form method="post" action="{% url 'accounts:quick_login' %}" id="quickLoginForm" class="quick-confirm-box mt-3 d-none">
+                    {% csrf_token %}
+                    <input type="hidden" name="profile" id="quickProfileInput" value="">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                        <div class="small">
+                            <div class="text-muted">Vai trò đã chọn:</div>
+                            <div class="fw-bold text-dark" id="quickSelectedLabel"></div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="quickCancelBtn">Bỏ chọn</button>
+                            <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3" id="quickConfirmBtn">
+                                <span class="spinner-border spinner-border-sm me-1 d-none" id="quickConfirmSpinner" role="status" aria-hidden="true"></span>
+                                <span id="quickConfirmText">Xác nhận đăng nhập</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        // Password visibility toggle
+        const pwdInput = document.getElementById('{{ form.password.id_for_label }}');
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const toggleIcon = document.getElementById('togglePasswordIcon');
+
+        if (pwdInput && toggleBtn && toggleIcon) {
+            toggleBtn.addEventListener('click', function () {
+                const isHidden = pwdInput.getAttribute('type') === 'password';
+                pwdInput.setAttribute('type', isHidden ? 'text' : 'password');
+                toggleBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+                toggleBtn.setAttribute('aria-label', isHidden ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+                toggleIcon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
+        }
+
+        // Standard login submit state
+        const stdForm = document.getElementById('standardLoginForm');
+        const stdBtn = document.getElementById('standardSubmitBtn');
+        if (stdForm && stdBtn) {
+            stdForm.addEventListener('submit', function () {
+                stdBtn.disabled = true;
+                stdBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang xác thực...';
+            });
+        }
+
+        // Quick access modal role selection & confirmation
+        const roleButtons = document.querySelectorAll('.quick-role-btn');
+        const quickForm = document.getElementById('quickLoginForm');
+        const profileInput = document.getElementById('quickProfileInput');
+        const selectedLabel = document.getElementById('quickSelectedLabel');
+        const cancelBtn = document.getElementById('quickCancelBtn');
+        const confirmBtn = document.getElementById('quickConfirmBtn');
+        const confirmSpinner = document.getElementById('quickConfirmSpinner');
+        const confirmText = document.getElementById('quickConfirmText');
+        const errorBox = document.getElementById('quickLoginErrorBox');
+
+        if (roleButtons.length && quickForm && profileInput && selectedLabel) {
+            roleButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    roleButtons.forEach(function (b) { b.classList.remove('selected'); });
+                    btn.classList.add('selected');
+                    profileInput.value = btn.dataset.roleKey || '';
+                    selectedLabel.textContent = (btn.dataset.roleTitle || '') + ' (' + (btn.dataset.roleScope || '') + ')';
+                    quickForm.classList.remove('d-none');
+                    if (errorBox) errorBox.classList.add('d-none');
+                });
+            });
+
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', function () {
+                    roleButtons.forEach(function (b) { b.classList.remove('selected'); });
+                    profileInput.value = '';
+                    quickForm.classList.add('d-none');
+                });
+            }
+
+            quickForm.addEventListener('submit', function (ev) {
+                if (!profileInput.value) {
+                    ev.preventDefault();
+                    if (errorBox) {
+                        errorBox.textContent = 'Vui lòng chọn một vai trò trước khi xác nhận đăng nhập.';
+                        errorBox.classList.remove('d-none');
+                    }
+                    return;
+                }
+                if (confirmBtn) confirmBtn.disabled = true;
+                if (confirmSpinner) confirmSpinner.classList.remove('d-none');
+                if (confirmText) confirmText.textContent = 'Đang đăng nhập...';
+            });
+        }
+    })();
+</script>
 {% endblock %}

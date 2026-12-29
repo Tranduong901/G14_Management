@@ -157,44 +157,13 @@
         color: var(--g14-brand);
         border-color: var(--g14-brand);
     }
-    /* Quick Access Modal */
+    .quick-modal .modal-dialog {
+        max-width: 360px;
+    }
     .quick-modal .modal-content {
         border: 1px solid var(--g14-border);
-        border-radius: 14px;
-        box-shadow: 0 24px 48px -20px rgba(15, 23, 42, 0.25);
-    }
-    .quick-group-title {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--g14-brand);
-        margin-bottom: 8px;
-    }
-    .quick-role-btn {
-        width: 100%;
-        text-align: left;
-        background: #ffffff;
-        border: 1px solid var(--g14-border);
-        border-radius: 10px;
-        padding: 11px 13px;
-        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-        cursor: pointer;
-    }
-    .quick-role-btn:hover {
-        border-color: #93c5fd;
-        background: #f8fbff;
-    }
-    .quick-role-btn.selected {
-        border-color: var(--g14-brand-accent);
-        background: #eff6ff;
-        box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.15);
-    }
-    .quick-confirm-box {
-        background: #f8fafc;
-        border: 1px solid var(--g14-border);
-        border-radius: 10px;
-        padding: 14px;
+        border-radius: 12px;
+        box-shadow: 0 20px 42px -20px rgba(15, 23, 42, 0.3);
     }
 </style>
 {% endblock %}
@@ -258,9 +227,9 @@
 
     <footer class="login-footer">
         <div><i class="bi bi-shield-lock me-1 text-primary"></i>Kết nối được bảo vệ &bull; &copy; 2026 G14 Management</div>
-        {% if not is_production and quick_login_enabled and quick_login_groups %}
+        {% if not is_production and quick_login_enabled and quick_login_options %}
         <div class="mt-2">
-            <a href="#" class="trial-link" data-bs-toggle="modal" data-bs-target="#quickAccessModal">
+            <a href="#quickAccessModal" class="trial-link" data-bs-toggle="modal" data-bs-target="#quickAccessModal">
                 Truy cập thử nghiệm
             </a>
         </div>
@@ -268,60 +237,26 @@
     </footer>
 </div>
 
-{% if not is_production and quick_login_enabled and quick_login_groups %}
-<!-- Quick Access Modal (rendered ONLY on explicitly enabled staging environment) -->
+{% if not is_production and quick_login_enabled and quick_login_options %}
 <div class="modal fade quick-modal" id="quickAccessModal" tabindex="-1" aria-labelledby="quickAccessModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
-            <div class="modal-header border-bottom px-4 py-3">
-                <div>
-                    <h5 class="modal-title fw-bold mb-0" id="quickAccessModalLabel">Truy cập thử nghiệm theo vai trò</h5>
-                    <p class="text-muted small mb-0">Chọn vai trò nghiệp vụ bên dưới và xác nhận để vào hệ thống</p>
-                </div>
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="quickAccessModalLabel">Truy cập nhanh</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
-
-            <div class="modal-body px-4 py-3">
-                <div class="alert alert-danger border-0 bg-danger-subtle text-danger small py-2 px-3 d-none" id="quickLoginErrorBox" role="alert"></div>
-
-                {% for group in quick_login_groups %}
-                <div class="mb-3">
-                    <div class="quick-group-title">{{ group.name }}</div>
-                    <div class="row g-2">
-                        {% for card in group.cards %}
-                        <div class="col-12 col-md-6">
-                            <button type="button"
-                                    class="quick-role-btn"
-                                    data-role-key="{{ card.key }}"
-                                    data-role-title="{{ card.title }}"
-                                    data-role-scope="{{ card.scope_label }}">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-semibold text-dark small">{{ card.title }}</span>
-                                    <span class="badge bg-light text-secondary border fw-normal">{{ card.scope_label }}</span>
-                                </div>
-                                <div class="text-muted" style="font-size: 0.78rem; line-height: 1.35;">{{ card.description }}</div>
-                            </button>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% endfor %}
-
-                <form method="post" action="{% url 'accounts:quick_login' %}" id="quickLoginForm" class="quick-confirm-box mt-3 d-none">
+            <div class="modal-body pt-3">
+                <form method="post" action="{% url 'accounts:quick_login' %}" id="quickLoginForm">
                     {% csrf_token %}
-                    <input type="hidden" name="profile" id="quickProfileInput" value="">
-                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                        <div class="small">
-                            <div class="text-muted">Vai trò đã chọn:</div>
-                            <div class="fw-bold text-dark" id="quickSelectedLabel"></div>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="quickCancelBtn">Bỏ chọn</button>
-                            <button type="submit" class="btn btn-sm btn-primary fw-semibold px-3" id="quickConfirmBtn">
-                                <span class="spinner-border spinner-border-sm me-1 d-none" id="quickConfirmSpinner" role="status" aria-hidden="true"></span>
-                                <span id="quickConfirmText">Xác nhận đăng nhập</span>
-                            </button>
-                        </div>
+                    <select class="form-select" id="quickProfileSelect" name="profile" aria-label="Chọn vai trò" required>
+                        <option value="" selected>Chọn vai trò</option>
+                        {% for option in quick_login_options %}
+                        <option value="{{ option.key }}">{{ option.title }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="small text-danger mt-2 d-none" id="quickLoginErrorBox" role="alert" aria-live="polite"></div>
+                    <div class="small text-muted mt-2 d-none" id="quickLoginLoading" role="status" aria-live="polite">
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang đăng nhập...
                     </div>
                 </form>
             </div>
@@ -359,51 +294,63 @@
             });
         }
 
-        // Quick access modal role selection & confirmation
-        const roleButtons = document.querySelectorAll('.quick-role-btn');
+        {% if not is_production and quick_login_enabled and quick_login_options %}
+        // Selecting a role submits the CSRF-protected form immediately.
+        const quickModal = document.getElementById('quickAccessModal');
         const quickForm = document.getElementById('quickLoginForm');
-        const profileInput = document.getElementById('quickProfileInput');
-        const selectedLabel = document.getElementById('quickSelectedLabel');
-        const cancelBtn = document.getElementById('quickCancelBtn');
-        const confirmBtn = document.getElementById('quickConfirmBtn');
-        const confirmSpinner = document.getElementById('quickConfirmSpinner');
-        const confirmText = document.getElementById('quickConfirmText');
+        const profileSelect = document.getElementById('quickProfileSelect');
+        const loadingState = document.getElementById('quickLoginLoading');
         const errorBox = document.getElementById('quickLoginErrorBox');
+        let quickLoginPending = false;
 
-        if (roleButtons.length && quickForm && profileInput && selectedLabel) {
-            roleButtons.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    roleButtons.forEach(function (b) { b.classList.remove('selected'); });
-                    btn.classList.add('selected');
-                    profileInput.value = btn.dataset.roleKey || '';
-                    selectedLabel.textContent = (btn.dataset.roleTitle || '') + ' (' + (btn.dataset.roleScope || '') + ')';
-                    quickForm.classList.remove('d-none');
-                    if (errorBox) errorBox.classList.add('d-none');
-                });
-            });
+        if (quickModal && quickForm && profileSelect && loadingState && errorBox) {
+            async function submitQuickLogin() {
+                if (!profileSelect.value || quickLoginPending) return;
 
-            if (cancelBtn) {
-                cancelBtn.addEventListener('click', function () {
-                    roleButtons.forEach(function (b) { b.classList.remove('selected'); });
-                    profileInput.value = '';
-                    quickForm.classList.add('d-none');
-                });
+                const formData = new FormData(quickForm);
+                quickLoginPending = true;
+                profileSelect.disabled = true;
+                loadingState.classList.remove('d-none');
+                errorBox.classList.add('d-none');
+
+                try {
+                    const response = await fetch(quickForm.action, {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    const contentType = response.headers.get('content-type') || '';
+                    const result = contentType.includes('application/json')
+                        ? await response.json()
+                        : {};
+
+                    if (!response.ok || !result.redirect_url) {
+                        throw new Error(result.error || 'Không thể đăng nhập nhanh. Vui lòng thử lại.');
+                    }
+
+                    bootstrap.Modal.getOrCreateInstance(quickModal).hide();
+                    window.location.assign(result.redirect_url);
+                } catch (error) {
+                    errorBox.textContent = error.message || 'Không thể đăng nhập nhanh. Vui lòng thử lại.';
+                    errorBox.classList.remove('d-none');
+                    profileSelect.value = '';
+                    profileSelect.disabled = false;
+                    loadingState.classList.add('d-none');
+                    quickLoginPending = false;
+                }
             }
 
-            quickForm.addEventListener('submit', function (ev) {
-                if (!profileInput.value) {
-                    ev.preventDefault();
-                    if (errorBox) {
-                        errorBox.textContent = 'Vui lòng chọn một vai trò trước khi xác nhận đăng nhập.';
-                        errorBox.classList.remove('d-none');
-                    }
-                    return;
-                }
-                if (confirmBtn) confirmBtn.disabled = true;
-                if (confirmSpinner) confirmSpinner.classList.remove('d-none');
-                if (confirmText) confirmText.textContent = 'Đang đăng nhập...';
+            profileSelect.addEventListener('change', submitQuickLogin);
+            quickForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                submitQuickLogin();
             });
         }
+        {% endif %}
     })();
 </script>
 {% endblock %}

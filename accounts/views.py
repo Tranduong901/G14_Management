@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -12,8 +12,6 @@ from accounts.models import DataScope, User, Role
 from accounts.forms import LoginForm, UserCreateForm, UserUpdateForm
 from accounts.decorators import role_required
 from auditlog.services import log_activity
-
-QUICK_LOGIN_GROUP_ORDER = ['Quản trị', 'Kinh doanh', 'Kho vận', 'Tài chính', 'Nhân sự']
 
 QUICK_LOGIN_PROFILES = [
     {
@@ -107,7 +105,7 @@ QUICK_LOGIN_PROFILE_MAP = {p['key']: p for p in QUICK_LOGIN_PROFILES}
 def is_quick_login_allowed():
     """
     Single authoritative check for Quick Login availability.
-    Strictly enabled ONLY on explicitly configured non-production staging/dev environments.
+    Strictly enabled ONLY on explicitly configured staging environments.
     Defaults to False if anything is ambiguous.
     """
     if getattr(settings, 'IS_PRODUCTION', True):
@@ -117,8 +115,7 @@ def is_quick_login_allowed():
         return False
     if not getattr(settings, 'DEMO_QUICK_LOGIN_ENABLED', False):
         return False
-    db_name = str(settings.DATABASES.get('default', {}).get('NAME', '')).lower()
-    return app_env in {'staging', 'dev', 'local'} or ('staging' in db_name)
+    return app_env == 'staging'
 
 
 def _is_profile_user_valid(user, profile):
@@ -135,7 +132,7 @@ def _is_profile_user_valid(user, profile):
 
 
 def get_quick_login_context():
-    """Returns synchronized Quick Login state and grouped role cards (no usernames/passwords)."""
+    """Returns Quick Login role choices without exposing account credentials."""
     is_prod = (
         getattr(settings, 'IS_PRODUCTION', True)
         or getattr(settings, 'APP_ENV', '').strip().lower() in {'production', 'prod'}
@@ -144,43 +141,18 @@ def get_quick_login_context():
         return {
             'is_production': True,
             'quick_login_enabled': False,
-            'quick_login_cards': [],
-            'quick_login_groups': [],
+            'quick_login_options': [],
         }
     enabled = is_quick_login_allowed()
-    cards = _get_quick_login_cards() if enabled else []
-    groups = []
-    if cards:
-        grouped = {g: [] for g in QUICK_LOGIN_GROUP_ORDER}
-        for c in cards:
-            grouped.setdefault(c['group'], []).append(c)
-        groups = [{'name': g, 'cards': grouped[g]} for g in QUICK_LOGIN_GROUP_ORDER if grouped.get(g)]
+    options = [
+        {'key': profile['key'], 'title': profile['title']}
+        for profile in QUICK_LOGIN_PROFILES
+    ] if enabled else []
     return {
         'is_production': False,
-        'quick_login_enabled': enabled and bool(cards),
-        'quick_login_cards': cards,
-        'quick_login_groups': groups,
+        'quick_login_enabled': enabled and bool(options),
+        'quick_login_options': options,
     }
-
-
-def _get_quick_login_cards():
-    cards = []
-    for profile in QUICK_LOGIN_PROFILES:
-        user = User.objects.select_related('branch').filter(
-            username=profile['username'],
-            role=profile['role'],
-            is_active=True,
-        ).first()
-        if not _is_profile_user_valid(user, profile):
-            continue
-        cards.append({
-            'key': profile['key'],
-            'group': profile['group'],
-            'title': profile['title'],
-            'description': profile['description'],
-            'scope_label': profile['scope_label'],
-        })
-    return cards
 
 
 @ensure_csrf_cookie
@@ -219,6 +191,7 @@ def login_view(request):
 @require_POST
 def quick_login_view(request):
     """Passwordless staging quick-login strictly gated by server-side flags & role/branch/scope checks."""
+    wants_json = 'application/json' in request.headers.get('Accept', '')
     if not is_quick_login_allowed():
         log_activity(
             user=None,
@@ -230,11 +203,18 @@ def quick_login_view(request):
             },
             request=request,
         )
+        if wants_json:
+            return JsonResponse(
+                {'error': 'Chức năng truy cập nhanh hiện đang bị tắt.'},
+                status=403,
+            )
         return HttpResponseForbidden("Chức năng đăng nhập nhanh hiện đang bị tắt.")
 
     profile_key = request.POST.get('profile', '').strip()
     profile = QUICK_LOGIN_PROFILE_MAP.get(profile_key)
     if not profile:
+        if wants_json:
+            return JsonResponse({'error': 'Vai trò đã chọn không hợp lệ.'}, status=400)
         messages.error(request, "Vai trò truy cập thử nghiệm không hợp lệ.")
         return redirect('accounts:login')
 
@@ -244,6 +224,11 @@ def quick_login_view(request):
         is_active=True,
     ).first()
     if not _is_profile_user_valid(user, profile):
+        if wants_json:
+            return JsonResponse(
+                {'error': 'Tài khoản vai trò này hiện không khả dụng.'},
+                status=400,
+            )
         messages.error(request, "Tài khoản vai trò này hiện không khả dụng hoặc chưa đáp ứng điều kiện truy cập.")
         return redirect('accounts:login')
 
@@ -261,6 +246,8 @@ def quick_login_view(request):
         },
         request=request,
     )
+    if wants_json:
+        return JsonResponse({'redirect_url': redirect(profile['redirect_url']).url})
     messages.success(request, f"Đã đăng nhập với vai trò {profile['title']} ({user.get_full_name() or user.username}).")
     return redirect(profile['redirect_url'])
 

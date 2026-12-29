@@ -46,9 +46,21 @@ class QuickLoginSecurityTests(TestCase):
         self.assertContains(resp, 'G14 MANAGEMENT')
         self.assertContains(resp, 'Đăng nhập hệ thống')
         self.assertContains(resp, 'Truy cập thử nghiệm')
-        self.assertContains(resp, 'Xác nhận đăng nhập')
-        for group_name in ['Quản trị', 'Kinh doanh', 'Kho vận', 'Tài chính', 'Nhân sự']:
-            self.assertContains(resp, group_name)
+        self.assertContains(resp, 'Truy cập nhanh')
+        self.assertContains(resp, 'id="quickProfileSelect"')
+        self.assertEqual(len(resp.context['quick_login_options']), 7)
+        for role_title in [
+            'Quản trị hệ thống',
+            'Quản lý doanh nghiệp',
+            'Quản lý chi nhánh',
+            'Nhân viên bán hàng',
+            'Nhân viên kho',
+            'Kế toán',
+            'Nhân sự',
+        ]:
+            self.assertContains(resp, role_title)
+        self.assertNotContains(resp, 'Xác nhận đăng nhập')
+        self.assertNotContains(resp, 'quick-role-btn')
         # No usernames, passwords, or demo/staging badges leaked in HTML
         for secret in ['quantri_ht', 'giamdoc', 'ql_hcm', 'bh_hn', 'kho_hn', 'ketoan_th', 'nhansu', 'Password@1', 'Môi trường Staging']:
             self.assertNotContains(resp, secret)
@@ -71,9 +83,13 @@ class QuickLoginSecurityTests(TestCase):
         ]
         for key, username, expected_redirect in profiles:
             self.client.logout()
-            r = self.client.post(reverse('accounts:quick_login'), {'profile': key})
-            self.assertEqual(r.status_code, 302)
-            self.assertEqual(r.url, expected_redirect)
+            r = self.client.post(
+                reverse('accounts:quick_login'),
+                {'profile': key},
+                HTTP_ACCEPT='application/json',
+            )
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json(), {'redirect_url': expected_redirect})
             self.assertEqual(
                 int(self.client.session['_auth_user_id']),
                 User.objects.get(username=username).pk,
@@ -108,6 +124,14 @@ class QuickLoginSecurityTests(TestCase):
         self.assertEqual(r.status_code, 403)
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    @override_settings(IS_PRODUCTION=False, APP_ENV='dev', DEMO_QUICK_LOGIN_ENABLED=True)
+    def test_quick_login_is_unavailable_outside_staging(self):
+        response = self.client.get(reverse('accounts:login'))
+        self.assertNotContains(response, 'Truy cập thử nghiệm')
+        denied = self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
+        self.assertEqual(denied.status_code, 403)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
     @override_settings(IS_PRODUCTION=True, APP_ENV='production', DEMO_QUICK_LOGIN_ENABLED=True)
     def test_04_production_always_hidden_and_forbidden(self):
         resp = self.client.get(reverse('accounts:login'))
@@ -129,6 +153,17 @@ class QuickLoginSecurityTests(TestCase):
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(r.url, reverse('accounts:login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
+    def test_json_quick_login_error_does_not_authenticate(self):
+        response = self.client.post(
+            reverse('accounts:quick_login'),
+            {'profile': 'not-a-role'},
+            HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.json())
         self.assertNotIn('_auth_user_id', self.client.session)
 
     @override_settings(IS_PRODUCTION=False, APP_ENV='staging', DEMO_QUICK_LOGIN_ENABLED=True)
@@ -173,7 +208,7 @@ class QuickLoginSecurityTests(TestCase):
         self.assertEqual(r_bad.status_code, 403)
         self.assertNotIn('_auth_user_id', csrf_client.session)
 
-        # Valid CSRF cookie + form token over Render HTTPS proxy headers -> 302 success
+        # Valid CSRF cookie + form token over Render HTTPS proxy headers -> JSON success
         r_get = csrf_client.get(
             reverse('accounts:login'),
             HTTP_HOST='g14-staging.onrender.com',
@@ -188,6 +223,7 @@ class QuickLoginSecurityTests(TestCase):
             HTTP_ORIGIN='https://g14-staging.onrender.com',
             HTTP_REFERER='https://g14-staging.onrender.com/accounts/login/',
             HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ACCEPT='application/json',
         )
-        self.assertEqual(r_ok.status_code, 302)
-        self.assertEqual(r_ok.url, '/reports/')
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertEqual(r_ok.json(), {'redirect_url': '/reports/'})

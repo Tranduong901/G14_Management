@@ -10,6 +10,7 @@ from accounts.models import User, Role
 from hr.models import Employee
 from catalog.models import Product, Customer, Supplier, ProductCategory
 from purchasing.models import PurchaseReceipt, PurchaseDetail, ReceiptStatus
+from purchasing.forms import PurchaseReceiptForm
 from purchasing.services import complete_purchase_receipt, generate_receipt_code
 from sales.models import SalesOrder, SalesOrderDetail, OrderStatus, PaymentMethod, PaymentStatus
 from sales.services import complete_sales_order, generate_order_code
@@ -83,6 +84,7 @@ class G14SystemComprehensiveTestCase(TestCase):
             code=generate_receipt_code(),
             supplier=self.supplier,
             status=ReceiptStatus.DRAFT,
+            emergency_reason='Nhập lô hàng theo kế hoạch bổ sung tồn kho',
             created_by=self.warehouse_staff
         )
         # Enter 10 serial numbers
@@ -155,6 +157,65 @@ class G14SystemComprehensiveTestCase(TestCase):
         self.assertEqual(self.acc_product.get_current_stock(), 0)
         self.assertEqual(Payable.objects.filter(purchase_receipt=receipt).count(), 0)
 
+    def test_purchase_outside_request_requires_emergency_reason(self):
+        form = PurchaseReceiptForm(data={
+            'supplier': self.supplier.pk,
+            'receipt_date': timezone.localdate().isoformat(),
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('emergency_reason', form.errors)
+
+        approved_request = PurchaseRequest.objects.create(
+            code='DN-REASON-01',
+            status=PurchaseRequestStatus.APPROVED,
+            requester=self.warehouse_staff,
+        )
+        linked_form = PurchaseReceiptForm(
+            data={
+                'supplier': self.supplier.pk,
+                'receipt_date': timezone.localdate().isoformat(),
+            },
+            instance=PurchaseReceipt(
+                code='PN-REASON-01',
+                supplier=self.supplier,
+                request=approved_request,
+            ),
+        )
+        self.assertTrue(linked_form.is_valid(), linked_form.errors)
+
+        receipt = PurchaseReceipt.objects.create(
+            code=generate_receipt_code(),
+            supplier=self.supplier,
+            status=ReceiptStatus.DRAFT,
+            created_by=self.warehouse_staff,
+        )
+        PurchaseDetail.objects.create(
+            receipt=receipt,
+            product=self.acc_product,
+            quantity=2,
+            unit_price=Decimal('500000'),
+        )
+        receipt.emergency_reason = '   '
+        receipt.save(update_fields=['emergency_reason'])
+
+        with self.assertRaises(ValidationError):
+            complete_purchase_receipt(receipt, user=self.warehouse_staff)
+
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.status, ReceiptStatus.DRAFT)
+        self.assertEqual(receipt.emergency_reason, '   ')
+        self.assertEqual(self.acc_product.get_current_stock(), 0)
+        self.assertFalse(Payable.objects.filter(purchase_receipt=receipt).exists())
+
+        receipt.emergency_reason = 'Nhập bổ sung ngoài kế hoạch theo yêu cầu vận hành'
+        receipt.save(update_fields=['emergency_reason'])
+        complete_purchase_receipt(receipt, user=self.warehouse_staff)
+
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.status, ReceiptStatus.COMPLETED)
+        self.assertEqual(receipt.emergency_reason, 'Nhập bổ sung ngoài kế hoạch theo yêu cầu vận hành')
+        self.assertEqual(self.acc_product.get_current_stock(), 2)
+
     # 5. Đơn bán Nháp hoặc Hủy không làm thay đổi tồn và không ghi nhận doanh thu (BR04)
     def test_05_draft_or_cancelled_order_does_not_affect_stock_or_revenue(self):
         # Stock = 10
@@ -224,6 +285,7 @@ class G14SystemComprehensiveTestCase(TestCase):
             code=generate_receipt_code(),
             supplier=self.supplier,
             status=ReceiptStatus.DRAFT,
+            emergency_reason='Bổ sung hàng ngoài đề nghị nhập hàng',
             created_by=self.warehouse_staff
         )
         PurchaseDetail.objects.create(
@@ -269,6 +331,7 @@ class G14SystemComprehensiveTestCase(TestCase):
             code=generate_receipt_code(),
             supplier=self.supplier,
             status=ReceiptStatus.DRAFT,
+            emergency_reason='Bổ sung hàng ngoài đề nghị nhập hàng',
             created_by=self.warehouse_staff
         )
         PurchaseDetail.objects.create(

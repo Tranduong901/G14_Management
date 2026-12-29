@@ -1,18 +1,24 @@
 from rest_framework import serializers, viewsets, permissions
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
-from catalog.models import Product, Customer, Supplier
-from sales.models import SalesOrder, SalesOrderDetail
-from inventory.models import InventoryTransaction
+from accounts.scoping import get_scoped_queryset, get_scoped_stock
+from catalog.models import Product, Customer
+from sales.models import SalesOrder
 from dss.services import calculate_procurement_suggestion
 from reports.services import get_dashboard_kpis
 
 # Serializers
 class ProductSerializer(serializers.ModelSerializer):
-    current_stock = serializers.IntegerField(source='get_current_stock', read_only=True)
+    current_stock = serializers.SerializerMethodField()
+
     class Meta:
         model = Product
         fields = ['id', 'code', 'name', 'category', 'unit', 'price', 'cost_price', 'min_stock', 'has_serial', 'status', 'current_stock']
+
+    def get_current_stock(self, obj):
+        request = self.context.get('request')
+        return get_scoped_stock(obj, getattr(request, 'user', None))
+
 
 class CustomerSerializer(serializers.ModelSerializer):
     class Meta:
@@ -38,14 +44,22 @@ class CustomerViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
 class SalesOrderViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = SalesOrder.objects.all()
     serializer_class = SalesOrderSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return get_scoped_queryset(
+            SalesOrder.objects.all(),
+            self.request.user,
+            branch_field='branch',
+            user_field='staff',
+        )
+
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def api_dashboard_stats(request):
-    kpis = get_dashboard_kpis()
+    kpis = get_dashboard_kpis(user=request.user)
     # Convert Decimals to float for JSON
     res = {k: float(v) if hasattr(v, '__float__') else v for k, v in kpis.items()}
     return Response(res)
@@ -56,7 +70,7 @@ def api_procurement_suggestions(request):
     products = Product.objects.filter(status='ACTIVE')
     suggestions = []
     for p in products:
-        s = calculate_procurement_suggestion(p)
+        s = calculate_procurement_suggestion(p, user=request.user)
         suggestions.append({
             'product_id': p.id,
             'product_code': p.code,

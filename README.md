@@ -82,17 +82,17 @@ g14_system/
 ├── auditlog/         # FR-10: Nhật ký hệ thống toàn diện, truy vết dữ liệu & chống xâm nhập
 ├── templates/        # Giao diện tiếng Việt chuẩn Bootstrap 5.3 theo 14 app
 ├── static/           # Tài nguyên tĩnh CSS, JavaScript
-├── tests/            # 41 ca kiểm thử trong source; trạng thái chạy xem TEST_REPORT.md
-│   ├── test_all_requirements.py        # 14 ca kiểm thử tích hợp liên phân hệ cốt lõi
+├── tests/            # 50 ca kiểm thử trong source; trạng thái chạy xem TEST_REPORT.md
+│   ├── test_all_requirements.py        # 15 ca kiểm thử tích hợp liên phân hệ cốt lõi
 │   ├── test_control_metrics.py         # 3 ca kiểm thử số liệu kiểm soát điều hành TC01-TC29
-│   ├── test_phase1_approvals_branch.py # 3 ca kiểm thử Engine phê duyệt & Phân quyền chi nhánh
+│   ├── test_phase1_approvals_branch.py # 7 ca kiểm thử Engine phê duyệt & Phân quyền chi nhánh
 │   ├── test_phase2_hr_and_payroll.py   # 5 ca kiểm thử Nghiệp vụ HR D1, D2, D3 & Bảo mật lương
 │   ├── test_phase4_crm.py              # 4 ca kiểm thử Pipeline CRM, hoạt động & phễu bán hàng
-│   └── test_phase5_regressions.py      # 12 ca kiểm thử kiểm soát biên, đa kho và hồi quy
+│   └── test_phase5_regressions.py      # 16 ca kiểm thử kiểm soát biên, đa kho và hồi quy
 └── docs/             # Tài liệu kiến trúc, so sánh công nghệ, test report, tài liệu hiện trạng
     ├── ARCHITECTURE.md          # Tài liệu kiến trúc 3 lớp, service layer và luồng liên phân hệ
     ├── TECHNOLOGY_COMPARISON.md # Nghiên cứu ERPNext, frePPLe/OR-Tools, BI Metabase/Power BI
-    ├── TEST_REPORT.md           # Báo cáo lịch sử và trạng thái xác minh 41 ca kiểm thử
+    ├── TEST_REPORT.md           # Báo cáo lịch sử và trạng thái xác minh 50 ca kiểm thử
     └── SYSTEM_DOCUMENTATION.md  # Tài liệu hiện trạng & audit toàn diện (FR-18~26, QT16~23, TC30~40)
 ```
 

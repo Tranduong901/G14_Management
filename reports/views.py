@@ -11,9 +11,10 @@ from reports.services import (
     get_customer_report_data
 )
 from reports.control_metrics import get_control_metrics
-from catalog.models import Product, Supplier, ProductCategory
+from accounts.scoping import get_scoped_queryset, get_scoped_stock
+from catalog.models import Product
 from purchasing.models import PurchaseReceipt, ReceiptStatus
-from finance.models import CashLedger, Payable
+from finance.services import get_scoped_cash_ledger_queryset, get_scoped_payable_queryset
 from django.db.models import Sum, Count
 
 @login_required
@@ -22,24 +23,32 @@ def dashboard_view(request):
     Central executive management dashboard (FR-09, FR-16).
     Displays business KPI summary cards and interactive Chart.js charts.
     """
-    kpis = get_dashboard_kpis()
-    chart_data = get_chart_data()
+    kpis = get_dashboard_kpis(user=request.user)
+    chart_data = get_chart_data(user=request.user)
 
     # Low stock items for quick action
     low_stock_products = []
     for p in Product.objects.filter(status='ACTIVE'):
-        st = p.get_current_stock()
+        st = get_scoped_stock(p, request.user)
         if st <= p.min_stock:
             p.stock_qty = st
             low_stock_products.append(p)
 
     # Overdue payables
     from django.utils import timezone
-    overdue_payables = Payable.objects.filter(remaining_amount__gt=0, due_date__lt=timezone.now().date())[:5]
+    overdue_payables = get_scoped_payable_queryset(request.user).filter(
+        remaining_amount__gt=0,
+        due_date__lt=timezone.now().date(),
+    )[:5]
 
     # Pending purchase requests
     from scm.models import PurchaseRequest, PurchaseRequestStatus
-    pending_requests = PurchaseRequest.objects.filter(status=PurchaseRequestStatus.PENDING)[:5]
+    pending_requests = get_scoped_queryset(
+        PurchaseRequest.objects.filter(status=PurchaseRequestStatus.PENDING),
+        request.user,
+        branch_field='requester__branch',
+        user_field='requester',
+    )[:5]
 
     return render(request, 'reports/dashboard.html', {
         'kpis': kpis,
@@ -58,7 +67,12 @@ def revenue_report_view(request):
     to_date = request.GET.get('to_date') or None
     staff_id = request.GET.get('staff') or None
 
-    data = get_revenue_report_data(from_date=from_date, to_date=to_date, staff_id=staff_id)
+    data = get_revenue_report_data(
+        from_date=from_date,
+        to_date=to_date,
+        staff_id=staff_id,
+        user=request.user,
+    )
     staff_users = User.objects.filter(role__in=[Role.BH, Role.QL])
 
     return render(request, 'reports/revenue_report.html', {
@@ -79,7 +93,7 @@ def inventory_report_view(request):
     total_low = 0
 
     for p in products:
-        stock = p.get_current_stock()
+        stock = get_scoped_stock(p, request.user)
         val = stock * p.cost_price
         total_val += val
         is_low = stock <= p.min_stock
@@ -102,7 +116,12 @@ def inventory_report_view(request):
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def purchasing_report_view(request):
     """Purchasing report (Giá trị nhập theo NCC, thời gian) (TC08, TC09)."""
-    receipts = PurchaseReceipt.objects.filter(status=ReceiptStatus.COMPLETED).select_related('supplier')
+    receipts = get_scoped_queryset(
+        PurchaseReceipt.objects.filter(status=ReceiptStatus.COMPLETED).select_related('supplier'),
+        request.user,
+        branch_field='warehouse__branch',
+        user_field='created_by',
+    )
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
 
@@ -131,7 +150,7 @@ def purchasing_report_view(request):
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def customer_report_view(request):
     """Customer frequency and purchase valuation report (TC07)."""
-    customers_data = get_customer_report_data()
+    customers_data = get_customer_report_data(user=request.user)
     return render(request, 'reports/customer_report.html', {
         'customers_data': customers_data,
     })
@@ -141,9 +160,11 @@ def customer_report_view(request):
 def financial_report_view(request):
     """Financial report (Sổ quỹ & Công nợ phải trả) (TC20, TC21, TC22)."""
     from finance.services import get_financial_summary
-    summary = get_financial_summary()
-    recent_ledgers = CashLedger.objects.all()[:20]
-    overdue_payables = Payable.objects.filter(remaining_amount__gt=0).order_by('due_date')[:15]
+    summary = get_financial_summary(user=request.user)
+    recent_ledgers = get_scoped_cash_ledger_queryset(request.user)[:20]
+    overdue_payables = get_scoped_payable_queryset(request.user).filter(
+        remaining_amount__gt=0,
+    ).order_by('due_date')[:15]
 
     return render(request, 'reports/financial_report.html', {
         'summary': summary,

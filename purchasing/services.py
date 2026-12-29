@@ -48,9 +48,13 @@ def complete_purchase_receipt(receipt, user):
     if not details.exists():
         raise ValidationError("Phiếu nhập chưa có chi tiết sản phẩm nào.")
 
-    # Check emergency reason if not created from request (BR19)
-    if not receipt.request and not receipt.emergency_reason:
-        receipt.emergency_reason = "Nhập hàng phát sinh trực tiếp tại kho"
+    if not receipt.request_id:
+        emergency_reason = (receipt.emergency_reason or '').strip()
+        if not emergency_reason:
+            raise ValidationError(
+                "Lý do nhập khẩn / ngoài kế hoạch là bắt buộc khi phiếu không được tạo từ đề nghị nhập hàng (Mã BR19)."
+            )
+        receipt.emergency_reason = emergency_reason
 
     total_amount = Decimal('0.00')
 

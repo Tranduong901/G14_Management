@@ -21,7 +21,7 @@ from dss.models import ForecastResult
 @role_required([Role.QL, Role.KT, Role.ADMIN])
 def dss_analytics_view(request):
     """Gross margin analysis by product and category (Mục 2.5.9, TC29)."""
-    product_margins, category_margins = calculate_gross_margins()
+    product_margins, category_margins = calculate_gross_margins(user=request.user)
     return render(request, 'dss/analytics.html', {
         'product_margins': product_margins,
         'category_margins': category_margins,
@@ -38,9 +38,12 @@ def dss_forecast_view(request):
     forecast_data = []
 
     for p in products:
-        history = get_monthly_sales_history(p, num_months=6)
-        forecast_val = forecast_demand_sma(p, n_periods=3)
-        past_results = ForecastResult.objects.filter(product=p).order_by('-forecast_period')[:3]
+        history = get_monthly_sales_history(p, num_months=6, user=request.user)
+        forecast_val = forecast_demand_sma(p, n_periods=3, user=request.user)
+        if request.user.is_superuser or request.user.data_scope == 'ALL':
+            past_results = ForecastResult.objects.filter(product=p).order_by('-forecast_period')[:3]
+        else:
+            past_results = ForecastResult.objects.none()
 
         forecast_data.append({
             'product': p,
@@ -64,10 +67,10 @@ def update_forecast_accuracy_view(request):
         return redirect('dss:forecast')
 
     with transaction.atomic():
-        results = get_closed_forecast_results()
+        results = get_closed_forecast_results(user=request.user)
         updated = 0
         for result in results:
-            update_forecast_accuracy(result)
+            update_forecast_accuracy(result, user=request.user)
             updated += 1
 
     messages.success(
@@ -84,7 +87,10 @@ def dss_suggestions_view(request):
     Số lượng gợi ý = Dự báo + Tồn tối thiểu - Tồn khả dụng - Số lượng đã duyệt chưa nhập.
     """
     products = Product.objects.filter(status='ACTIVE')
-    suggestions = [calculate_procurement_suggestion(p) for p in products]
+    suggestions = [
+        calculate_procurement_suggestion(p, user=request.user)
+        for p in products
+    ]
 
     # Filter to only products with positive suggestion if requested
     filter_needed = request.GET.get('needed_only', '1') == '1'
@@ -113,7 +119,7 @@ def dss_optimizer_view(request):
     except ValueError:
         budget = 50000000.0
 
-    result = optimize_procurement_ortools(budget_limit=budget)
+    result = optimize_procurement_ortools(budget_limit=budget, user=request.user)
 
     return render(request, 'dss/optimizer.html', {
         'budget': budget,

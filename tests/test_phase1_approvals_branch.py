@@ -1,10 +1,13 @@
 from decimal import Decimal
+from unittest.mock import Mock
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from accounts.models import Role, Branch, DataScope
-from accounts.scoping import get_scoped_queryset
+from accounts.scoping import get_scoped_queryset, get_scoped_stock
 from catalog.models import Customer
 from sales.models import SalesOrder, OrderStatus
+from finance.models import CashLedger, LedgerType, ReferenceType
+from finance.services import get_scoped_cash_ledger_queryset
 from approvals.models import ApprovalWorkflowConfig, ApprovalStepConfig, ApprovalRequest, ApprovalStatus, WorkflowType
 from approvals.services import ensure_default_workflow_configs, submit_for_approval, approve_request, reject_request
 
@@ -61,6 +64,72 @@ class Phase1ArchitectureTestCase(TestCase):
         staff_qs = get_scoped_queryset(qs, self.staff_hn, branch_field='branch', user_field='staff')
         self.assertEqual(staff_qs.count(), 1)
         self.assertEqual(staff_qs.first().code, 'DH-ARCH-HN')
+
+    def test_sales_order_api_respects_branch_scope(self):
+        self.client.force_login(self.manager)
+
+        response = self.client.get('/api/v1/orders/')
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        orders = payload.get('results', payload) if isinstance(payload, dict) else payload
+        self.assertEqual({order['code'] for order in orders}, {'DH-ARCH-HN'})
+
+    def test_scoped_finance_hides_unassigned_ledger_entries(self):
+        branch_entry = CashLedger.objects.create(
+            code='PT-ARCH-HN',
+            transaction_type=LedgerType.RECEIPT,
+            amount=Decimal('100.00'),
+            reference_type=ReferenceType.SALES_ORDER,
+            reference_id=self.order_hn.code,
+            reason='Branch order payment',
+        )
+        CashLedger.objects.create(
+            code='PT-ARCH-HCM',
+            transaction_type=LedgerType.RECEIPT,
+            amount=Decimal('200.00'),
+            reference_type=ReferenceType.SALES_ORDER,
+            reference_id=self.order_hcm.code,
+            reason='Other branch order payment',
+        )
+        CashLedger.objects.create(
+            code='PT-ARCH-MANUAL',
+            transaction_type=LedgerType.RECEIPT,
+            amount=Decimal('300.00'),
+            reference_type=ReferenceType.OTHER_INCOME,
+            reason='Unassigned manual income',
+        )
+
+        visible_codes = set(
+            get_scoped_cash_ledger_queryset(self.manager).values_list('code', flat=True)
+        )
+
+        self.assertEqual(visible_codes, {branch_entry.code})
+
+    def test_branch_scope_without_branch_fails_closed(self):
+        branchless_manager = User.objects.create_user(
+            username='branchless_manager',
+            password='password123',
+            role=Role.QL,
+            data_scope=DataScope.BRANCH,
+        )
+
+        visible = get_scoped_queryset(
+            SalesOrder.objects.all(),
+            branchless_manager,
+            branch_field='branch',
+        )
+
+        self.assertFalse(visible.exists())
+
+    def test_scoped_stock_uses_users_branch(self):
+        product = Mock()
+        product.get_current_stock.return_value = 7
+
+        stock = get_scoped_stock(product, self.manager)
+
+        self.assertEqual(stock, 7)
+        product.get_current_stock.assert_called_once_with(branch=self.branch_hn)
 
     def test_02_approval_engine_lifecycle(self):
         # Ensure default workflows

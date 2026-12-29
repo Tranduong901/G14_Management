@@ -33,7 +33,7 @@ Hệ thống hỗ trợ các tài khoản đại diện cho đầy đủ vai tr�
 | `nhansu` | **HR** | Hà Nội · Toàn hệ thống (`ALL`) | Trưởng nhóm Nhân sự | Hồ sơ nhân viên (D1), hợp đồng lao động, chấm công thủ công (D2), đơn nghỉ phép, tính bảng lương (D3). |
 
 ### Cơ chế Truy cập nhanh (Quick Login) trên Staging
-- Trang `/accounts/login/` có liên kết nhỏ **Truy cập thử nghiệm**; chọn một trong 7 vai trò trong hộp thoại **Truy cập nhanh** sẽ gửi `POST` có CSRF tới `/accounts/quick-login/` ngay lập tức.
+- Trang `/accounts/login/` có dòng nhỏ **Trải nghiệm hệ thống**; bấm để mở bảng 7 vai trò dạng 2 cột. Chọn một vai trò sẽ gửi `POST` có CSRF tới `/accounts/quick-login/` ngay lập tức, không có dropdown hay modal xác nhận.
 - **Kiểm soát bảo mật:**
   - Mặc định **tắt** (`DEMO_QUICK_LOGIN_ENABLED=False`).
   - Chỉ hoạt động khi `IS_PRODUCTION=False`, `APP_ENV=staging` và `DEMO_QUICK_LOGIN_ENABLED=True`; mọi môi trường khác đều ẩn UI và từ chối POST.

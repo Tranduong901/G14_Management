@@ -91,6 +91,7 @@
         .main-wrapper {
             margin-left: 260px;
             min-height: 100vh;
+            min-width: 0;
             display: flex;
             flex-direction: column;
         }
@@ -108,6 +109,7 @@
         .main-content {
             padding: 24px 28px;
             flex-grow: 1;
+            min-width: 0;
         }
         .card {
             border: 1px solid #e2e8f0;
@@ -138,9 +140,167 @@
             margin-bottom: 20px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
+        .sidebar-backdrop {
+            display: none;
+        }
+        .table-responsive {
+            -webkit-overflow-scrolling: touch;
+        }
+        .main-content img,
+        .main-content video,
+        .main-content svg,
+        .main-content canvas {
+            max-width: 100%;
+        }
+        @media (max-width: 991.98px) {
+            .sidebar {
+                z-index: 1055;
+                transform: translateX(-100%);
+                visibility: hidden;
+                transition: transform 0.25s ease, visibility 0s linear 0.25s;
+            }
+            .sidebar.is-open {
+                transform: translateX(0);
+                visibility: visible;
+                transition-delay: 0s;
+            }
+            .sidebar-backdrop {
+                display: block;
+                position: fixed;
+                inset: 0;
+                z-index: 1050;
+                background: rgba(15, 23, 42, 0.48);
+                opacity: 0;
+                visibility: hidden;
+                transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+            }
+            .sidebar-backdrop.is-visible {
+                opacity: 1;
+                visibility: visible;
+                transition-delay: 0s;
+            }
+            body.sidebar-open {
+                overflow: hidden;
+            }
+            .main-wrapper {
+                margin-left: 0;
+            }
+            .top-navbar {
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 10px 16px;
+            }
+            .top-navbar .nav-primary-actions,
+            .top-navbar .nav-account-actions {
+                gap: 8px !important;
+                min-width: 0;
+            }
+            .top-navbar .nav-primary-actions {
+                flex: 1 1 auto;
+            }
+            .top-navbar .nav-account-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .top-navbar .nav-account-actions .dropdown {
+                min-width: 0;
+            }
+            .top-navbar .nav-account-actions .dropdown-toggle {
+                max-width: 190px;
+            }
+            .top-navbar .nav-account-actions .dropdown-toggle span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .main-content {
+                padding: 18px 16px;
+            }
+            .main-content .row > [class*="col-"] {
+                min-width: 0;
+            }
+            .main-content .table-responsive {
+                max-width: 100%;
+            }
+        }
+        @media (max-width: 575.98px) {
+            .top-navbar {
+                padding: 10px 12px;
+            }
+            .top-navbar .nav-primary-actions > a {
+                max-width: calc(100% - 48px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.78rem;
+            }
+            .top-navbar .nav-account-actions .role-badge {
+                max-width: 48%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                padding: 6px 9px !important;
+                font-size: 0.72rem;
+            }
+            .top-navbar .nav-account-actions .dropdown-toggle {
+                max-width: min(48vw, 190px);
+                padding: 6px 9px;
+            }
+            .main-content {
+                padding: 14px 12px;
+            }
+            .main-content .card-body {
+                padding: 14px;
+            }
+            .main-content .card-header {
+                padding: 12px 14px;
+            }
+            .main-content .d-flex.justify-content-between {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .main-content .d-flex.gap-2 {
+                flex-wrap: wrap;
+            }
+            .main-content .btn-toolbar,
+            .main-content .btn-group {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .main-content .table td,
+            .main-content .table th {
+                overflow-wrap: anywhere;
+            }
+            .main-content .table code {
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .main-content pre {
+                max-width: 100%;
+                overflow-wrap: anywhere;
+                white-space: pre-wrap;
+            }
+            .main-content .nav-tabs {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
+                white-space: nowrap;
+            }
+            .main-content .nav-tabs .nav-link {
+                white-space: nowrap;
+            }
+            .main-content input,
+            .main-content select,
+            .main-content textarea {
+                max-width: 100%;
+            }
+        }
         @media print {
             .sidebar, .top-navbar, .no-print { display: none !important; }
             .main-wrapper { margin-left: 0 !important; }
+            .table-responsive { overflow: visible !important; }
         }
     </style>
     {% block extra_css %}{% endblock %}
@@ -148,7 +308,7 @@
 <body>
     {% if user.is_authenticated %}
     <!-- Sidebar -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="appSidebar" aria-label="Điều hướng chính">
         <div class="brand">
             <i class="bi bi-cpu-fill"></i>
             <span>G14 SYSTEM</span>
@@ -241,6 +401,7 @@
             {% endif %}
         </ul>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
     {% endif %}
 
     <!-- Main Wrapper -->
@@ -248,13 +409,21 @@
         {% if user.is_authenticated %}
         <!-- Top Navbar -->
         <header class="top-navbar no-print">
-            <div class="d-flex align-items-center gap-3">
+            <div class="nav-primary-actions d-flex align-items-center gap-3">
+                <button class="btn btn-outline-secondary d-lg-none"
+                        type="button"
+                        id="sidebarToggle"
+                        aria-controls="appSidebar"
+                        aria-expanded="false"
+                        aria-label="Mở menu điều hướng">
+                    <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                </button>
                 <a href="{% url 'devices:device_lookup' %}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-search"></i> Tra cứu IMEI/SĐT bảo hành
                 </a>
             </div>
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge role-badge-{{ current_role }} py-2 px-3 rounded-pill">
+            <div class="nav-account-actions d-flex align-items-center gap-3">
+                <span class="badge role-badge role-badge-{{ current_role }} py-2 px-3 rounded-pill">
                     <i class="bi bi-shield-lock-fill"></i> {{ current_role_display }}
                 </span>
                 <div class="dropdown">
@@ -296,6 +465,44 @@
 
     <!-- Bootstrap 5 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% if user.is_authenticated %}
+    <script>
+        (function () {
+            const sidebar = document.getElementById('appSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const toggle = document.getElementById('sidebarToggle');
+            if (!sidebar || !backdrop || !toggle) return;
+
+            function closeSidebar() {
+                sidebar.classList.remove('is-open');
+                backdrop.classList.remove('is-visible');
+                document.body.classList.remove('sidebar-open');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Mở menu điều hướng');
+            }
+
+            toggle.addEventListener('click', function () {
+                const isOpen = sidebar.classList.toggle('is-open');
+                backdrop.classList.toggle('is-visible', isOpen);
+                document.body.classList.toggle('sidebar-open', isOpen);
+                toggle.setAttribute('aria-expanded', String(isOpen));
+                toggle.setAttribute('aria-label', isOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng');
+            });
+            backdrop.addEventListener('click', closeSidebar);
+            sidebar.querySelectorAll('a').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    if (window.matchMedia('(max-width: 991.98px)').matches) closeSidebar();
+                });
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') closeSidebar();
+            });
+            window.addEventListener('resize', function () {
+                if (window.matchMedia('(min-width: 992px)').matches) closeSidebar();
+            });
+        })();
+    </script>
+    {% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

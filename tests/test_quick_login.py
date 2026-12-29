@@ -45,9 +45,10 @@ class QuickLoginSecurityTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'G14 MANAGEMENT')
         self.assertContains(resp, 'Đăng nhập hệ thống')
-        self.assertContains(resp, 'Truy cập thử nghiệm')
-        self.assertContains(resp, 'Truy cập nhanh')
-        self.assertContains(resp, 'id="quickProfileSelect"')
+        self.assertContains(resp, 'Trải nghiệm hệ thống')
+        self.assertContains(resp, 'id="quickLoginPanel"')
+        self.assertContains(resp, 'class="quick-role-grid"')
+        self.assertContains(resp, 'id="quickPanelToggle"')
         self.assertEqual(len(resp.context['quick_login_options']), 7)
         for role_title in [
             'Quản trị hệ thống',
@@ -59,8 +60,11 @@ class QuickLoginSecurityTests(TestCase):
             'Nhân sự',
         ]:
             self.assertContains(resp, role_title)
+        self.assertContains(resp, 'class="quick-role-btn"', count=7)
+        self.assertNotContains(resp, 'quickProfileSelect')
+        self.assertNotContains(resp, 'Truy cập thử nghiệm')
+        self.assertNotContains(resp, 'Truy cập nhanh')
         self.assertNotContains(resp, 'Xác nhận đăng nhập')
-        self.assertNotContains(resp, 'quick-role-btn')
         # No usernames, passwords, or demo/staging badges leaked in HTML
         for secret in ['quantri_ht', 'giamdoc', 'ql_hcm', 'bh_hn', 'kho_hn', 'ketoan_th', 'nhansu', 'Password@1', 'Môi trường Staging']:
             self.assertNotContains(resp, secret)
@@ -117,8 +121,8 @@ class QuickLoginSecurityTests(TestCase):
     def test_03_staging_disabled_hides_trial_link_and_forbids_post(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, 'Truy cập thử nghiệm')
-        self.assertNotContains(resp, 'quickAccessModal')
+        self.assertNotContains(resp, 'Trải nghiệm hệ thống')
+        self.assertNotContains(resp, 'quickLoginPanel')
 
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'ql'})
         self.assertEqual(r.status_code, 403)
@@ -127,7 +131,7 @@ class QuickLoginSecurityTests(TestCase):
     @override_settings(IS_PRODUCTION=False, APP_ENV='dev', DEMO_QUICK_LOGIN_ENABLED=True)
     def test_quick_login_is_unavailable_outside_staging(self):
         response = self.client.get(reverse('accounts:login'))
-        self.assertNotContains(response, 'Truy cập thử nghiệm')
+        self.assertNotContains(response, 'Trải nghiệm hệ thống')
         denied = self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
         self.assertEqual(denied.status_code, 403)
         self.assertNotIn('_auth_user_id', self.client.session)
@@ -136,9 +140,9 @@ class QuickLoginSecurityTests(TestCase):
     def test_04_production_always_hidden_and_forbidden(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, 'Truy cập thử nghiệm')
+        self.assertNotContains(resp, 'Trải nghiệm hệ thống')
         self.assertNotContains(resp, 'quick-login')
-        self.assertNotContains(resp, 'quickAccessModal')
+        self.assertNotContains(resp, 'quickLoginPanel')
 
         r = self.client.post(reverse('accounts:quick_login'), {'profile': 'admin'})
         self.assertEqual(r.status_code, 403)

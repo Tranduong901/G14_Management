@@ -146,24 +146,84 @@
         color: var(--g14-muted);
     }
     .trial-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
         color: var(--g14-muted);
         text-decoration: none;
         font-size: 0.78rem;
-        border-bottom: 1px dashed #cbd5e1;
-        padding-bottom: 1px;
+        border: 0;
+        background: transparent;
+        padding: 4px 2px 2px;
         transition: color 0.15s ease, border-color 0.15s ease;
     }
     .trial-link:hover {
         color: var(--g14-brand);
-        border-color: var(--g14-brand);
     }
-    .quick-modal .modal-dialog {
-        max-width: 360px;
-    }
-    .quick-modal .modal-content {
+    .quick-panel {
+        margin-top: 8px;
+        padding: 10px;
         border: 1px solid var(--g14-border);
-        border-radius: 12px;
-        box-shadow: 0 20px 42px -20px rgba(15, 23, 42, 0.3);
+        border-radius: 10px;
+        background: #f8fafc;
+        animation: quick-panel-in 0.16s ease-out;
+    }
+    @keyframes quick-panel-in {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .quick-role-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    .quick-role-btn {
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        border: 1px solid var(--g14-border);
+        border-radius: 8px;
+        background: #ffffff;
+        color: #334155;
+        padding: 7px 8px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        line-height: 1.25;
+        text-align: left;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+    .quick-role-btn i {
+        flex: 0 0 auto;
+        color: var(--g14-brand);
+        font-size: 0.9rem;
+    }
+    .quick-role-btn:hover,
+    .quick-role-btn:focus-visible {
+        border-color: #93c5fd;
+        background: #eff6ff;
+        color: var(--g14-brand);
+    }
+    .quick-role-btn:disabled {
+        opacity: 0.68;
+        cursor: wait;
+    }
+    .quick-role-btn .spinner-border {
+        width: 0.85rem;
+        height: 0.85rem;
+        border-width: 0.12em;
+    }
+    @media (max-width: 480px) {
+        .quick-panel {
+            padding: 8px;
+        }
+        .quick-role-btn {
+            min-height: 44px;
+            padding: 7px 6px;
+            font-size: 0.72rem;
+        }
     }
 </style>
 {% endblock %}
@@ -223,47 +283,53 @@
                 Đăng nhập hệ thống
             </button>
         </form>
+
+        {% if not is_production and quick_login_enabled and quick_login_options %}
+        <div class="text-center mt-3">
+            <button type="button" class="trial-link" id="quickPanelToggle" aria-expanded="false" aria-controls="quickLoginPanel">
+                <span>Trải nghiệm hệ thống</span>
+                <i class="bi bi-chevron-down" id="quickPanelChevron" aria-hidden="true"></i>
+            </button>
+
+            <div class="quick-panel d-none" id="quickLoginPanel" aria-label="Bảng truy cập nhanh">
+                <form method="post" action="{% url 'accounts:quick_login' %}" id="quickLoginForm" class="d-none">
+                    {% csrf_token %}
+                </form>
+                <div class="quick-role-grid">
+                    {% for option in quick_login_options %}
+                    <button type="button"
+                            class="quick-role-btn"
+                            data-profile="{{ option.key }}"
+                            aria-label="Đăng nhập vai trò {{ option.title }}">
+                        {% if option.key == 'admin' %}
+                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                        {% elif option.key == 'ql' %}
+                        <i class="bi bi-building" aria-hidden="true"></i>
+                        {% elif option.key == 'branch_manager' %}
+                        <i class="bi bi-shop" aria-hidden="true"></i>
+                        {% elif option.key == 'sales' %}
+                        <i class="bi bi-cart-check" aria-hidden="true"></i>
+                        {% elif option.key == 'warehouse' %}
+                        <i class="bi bi-box-seam" aria-hidden="true"></i>
+                        {% elif option.key == 'accountant' %}
+                        <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                        {% else %}
+                        <i class="bi bi-people" aria-hidden="true"></i>
+                        {% endif %}
+                        <span>{{ option.title }}</span>
+                    </button>
+                    {% endfor %}
+                </div>
+                <div class="small text-danger mt-2 d-none" id="quickLoginErrorBox" role="alert" aria-live="polite"></div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <footer class="login-footer">
         <div><i class="bi bi-shield-lock me-1 text-primary"></i>Kết nối được bảo vệ &bull; &copy; 2026 G14 Management</div>
-        {% if not is_production and quick_login_enabled and quick_login_options %}
-        <div class="mt-2">
-            <a href="#quickAccessModal" class="trial-link" data-bs-toggle="modal" data-bs-target="#quickAccessModal">
-                Truy cập thử nghiệm
-            </a>
-        </div>
-        {% endif %}
     </footer>
 </div>
-
-{% if not is_production and quick_login_enabled and quick_login_options %}
-<div class="modal fade quick-modal" id="quickAccessModal" tabindex="-1" aria-labelledby="quickAccessModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold" id="quickAccessModalLabel">Truy cập nhanh</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="modal-body pt-3">
-                <form method="post" action="{% url 'accounts:quick_login' %}" id="quickLoginForm">
-                    {% csrf_token %}
-                    <select class="form-select" id="quickProfileSelect" name="profile" aria-label="Chọn vai trò" required>
-                        <option value="" selected>Chọn vai trò</option>
-                        {% for option in quick_login_options %}
-                        <option value="{{ option.key }}">{{ option.title }}</option>
-                        {% endfor %}
-                    </select>
-                    <div class="small text-danger mt-2 d-none" id="quickLoginErrorBox" role="alert" aria-live="polite"></div>
-                    <div class="small text-muted mt-2 d-none" id="quickLoginLoading" role="status" aria-live="polite">
-                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang đăng nhập...
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -295,59 +361,76 @@
         }
 
         {% if not is_production and quick_login_enabled and quick_login_options %}
-        // Selecting a role submits the CSRF-protected form immediately.
-        const quickModal = document.getElementById('quickAccessModal');
+        const quickPanelToggle = document.getElementById('quickPanelToggle');
+        const quickPanel = document.getElementById('quickLoginPanel');
+        const quickChevron = document.getElementById('quickPanelChevron');
         const quickForm = document.getElementById('quickLoginForm');
-        const profileSelect = document.getElementById('quickProfileSelect');
-        const loadingState = document.getElementById('quickLoginLoading');
+        const roleButtons = document.querySelectorAll('.quick-role-btn');
         const errorBox = document.getElementById('quickLoginErrorBox');
         let quickLoginPending = false;
 
-        if (quickModal && quickForm && profileSelect && loadingState && errorBox) {
-            async function submitQuickLogin() {
-                if (!profileSelect.value || quickLoginPending) return;
-
-                const formData = new FormData(quickForm);
-                quickLoginPending = true;
-                profileSelect.disabled = true;
-                loadingState.classList.remove('d-none');
-                errorBox.classList.add('d-none');
-
-                try {
-                    const response = await fetch(quickForm.action, {
-                        method: 'POST',
-                        body: formData,
-                        credentials: 'same-origin',
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    });
-                    const contentType = response.headers.get('content-type') || '';
-                    const result = contentType.includes('application/json')
-                        ? await response.json()
-                        : {};
-
-                    if (!response.ok || !result.redirect_url) {
-                        throw new Error(result.error || 'Không thể đăng nhập nhanh. Vui lòng thử lại.');
-                    }
-
-                    bootstrap.Modal.getOrCreateInstance(quickModal).hide();
-                    window.location.assign(result.redirect_url);
-                } catch (error) {
-                    errorBox.textContent = error.message || 'Không thể đăng nhập nhanh. Vui lòng thử lại.';
-                    errorBox.classList.remove('d-none');
-                    profileSelect.value = '';
-                    profileSelect.disabled = false;
-                    loadingState.classList.add('d-none');
-                    quickLoginPending = false;
+        if (quickPanelToggle && quickPanel && quickForm && roleButtons.length && errorBox) {
+            quickPanelToggle.addEventListener('click', function () {
+                const isOpen = !quickPanel.classList.contains('d-none');
+                quickPanel.classList.toggle('d-none', isOpen);
+                quickPanelToggle.setAttribute('aria-expanded', String(!isOpen));
+                if (quickChevron) {
+                    quickChevron.className = isOpen ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
                 }
-            }
+            });
 
-            profileSelect.addEventListener('change', submitQuickLogin);
-            quickForm.addEventListener('submit', function (event) {
-                event.preventDefault();
-                submitQuickLogin();
+            roleButtons.forEach(function (button) {
+                button.addEventListener('click', async function () {
+                    if (quickLoginPending) return;
+                    const profile = button.dataset.profile;
+                    if (!profile) return;
+
+                    quickLoginPending = true;
+                    roleButtons.forEach(function (item) { item.disabled = true; });
+                    errorBox.classList.add('d-none');
+
+                    const originalContent = button.innerHTML;
+                    button.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang đăng nhập...</span>';
+                    const formData = new FormData(quickForm);
+                    formData.append('profile', profile);
+                    const controller = new AbortController();
+                    const timeoutId = window.setTimeout(function () {
+                        controller.abort();
+                    }, 10000);
+
+                    try {
+                        const response = await fetch(quickForm.action, {
+                            method: 'POST',
+                            body: formData,
+                            credentials: 'same-origin',
+                            signal: controller.signal,
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        window.clearTimeout(timeoutId);
+                        const contentType = response.headers.get('content-type') || '';
+                        const result = contentType.includes('application/json')
+                            ? await response.json()
+                            : {};
+
+                        if (!response.ok || !result.redirect_url) {
+                            throw new Error(result.error || 'Không thể đăng nhập. Vui lòng thử lại.');
+                        }
+
+                        window.location.assign(result.redirect_url);
+                    } catch (error) {
+                        window.clearTimeout(timeoutId);
+                        errorBox.textContent = error.name === 'AbortError'
+                            ? 'Mạng phản hồi chậm. Vui lòng thử lại.'
+                            : (error.message || 'Không thể đăng nhập. Vui lòng thử lại.');
+                        errorBox.classList.remove('d-none');
+                        button.innerHTML = originalContent;
+                        roleButtons.forEach(function (item) { item.disabled = false; });
+                        quickLoginPending = false;
+                    }
+                });
             });
         }
         {% endif %}
